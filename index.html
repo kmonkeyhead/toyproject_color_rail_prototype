@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#232526">
+<title>Color Rail · 박자 실험</title>
+<meta name="description" content="120·180·240 BPM 중 속도를 고르고, 박자에 맞춰 드릴 색을 바꾸고 나사를 조여 보세요.">
+<link rel="icon" href="assets/workshop/plate-yellow.png">
+<link rel="preload" as="image" href="assets/workshop/drill-blue.png">
+<link rel="preload" as="image" href="assets/workshop/plate-blue.png">
+<link rel="stylesheet" href="hud.css">
+<style>
+* { box-sizing:border-box; }
+:root { color-scheme:dark; font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif; }
+body { margin:0; min-height:100vh; min-height:100svh; display:grid; place-items:center; background:#191a1b; }
+button { font:inherit; color:inherit; cursor:pointer; }
+button:focus-visible { outline:3px solid white; outline-offset:3px; }
+[hidden] { display:none !important; }
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+#game {
+  --belt-top:66.666667%; --plate-width:8.333333cqw; --pitch:9.151786cqw; --plate-height:12.698413cqh;
+  position:relative; isolation:isolate; container-type:size; width:min(100%,177.777778svh);
+  aspect-ratio:16/9; overflow:hidden; outline:none; color:#eaeae6;
+  background:#a8a9a7; user-select:none; touch-action:none;
+}
+.shop-wall {
+  position:absolute; inset:0;
+  background:linear-gradient(#0c1b345c,#1024433d 8.75%,transparent 19.45%),
+    #87969e url("assets/workshop/day.png") center/100% 100% no-repeat;
+}
+.workstation { position:absolute; z-index:3; inset:0; pointer-events:none; transform:scale(.78); transform-origin:50% 78.97%; }
+.operator { position:absolute; inset:0; }
+.operator > * { position:absolute; background-repeat:no-repeat; }
+.actor-body { background-image:url("assets/workshop/actor.png"); background-size:100% 100%; }
+.actor-face { background-image:url("assets/workshop/face.png"); background-size:400% 100%; animation:blink 4.2s step-end infinite; }
+.driver { background-image:url("assets/workshop/drill.png"); background-size:400% 100%; }
+/* One pixel of overlap prevents a hairline seam between the original 1344 × 756 sprite layers. */
+.actor-body { left:32.142857%; top:1.587302%; width:35.714286%; height:calc(44.047619% + 1px); }
+.actor-face { left:50.595238%; top:23.941799%; width:5.952381%; height:8.201058%; }
+.driver { left:32.142857%; top:45.634921%; width:35.714286%; height:33.465608%; }
+#game[data-choice="blue"] .driver { background-image:url("assets/workshop/drill-blue.png"); }
+.driving .driver { animation:turn-driver var(--drive-ms,180ms) step-end; }
+@keyframes turn-driver { 0% {background-position:0 0} 19% {background-position:33.33333% 0} 44% {background-position:66.66667% 0} 74% {background-position:100% 0} }
+@keyframes blink { 0%,96%,100% {background-position:0 0} 96.5% {background-position:33.33333% 0} 97.5% {background-position:66.66667% 0} 99% {background-position:100% 0} }
+#swatch {
+  position:absolute; left:50%; top:51%; transform:translateX(-50%); pointer-events:auto;
+  width:max(7%,38px); height:16%; min-height:35px; border:0; border-radius:16%; background:transparent;
+}
+/* Keep the workshop's fixed rims visible. Only the tread and plates move. */
+.rail { position:absolute; top:var(--belt-top); bottom:0; left:0; right:0; overflow:hidden; }
+.carrier { position:absolute; inset:0; }
+.belt-surface {
+  position:absolute; top:8%; height:65.5%; right:0; width:calc(100% + var(--tread-overhang,var(--pitch)));
+  background:linear-gradient(#18294252,#192c4245),
+    #59636b url("assets/workshop/belt-tread.png") right center/var(--pitch) 100% repeat-x;
+}
+.train,.socket { position:absolute; top:36.904762%; left:50%; transform:translate(-50%,-50%); }
+.train { left:calc(50% - var(--plate-width) / 2); transform:translateY(-50%); display:flex; gap:calc(var(--pitch) - var(--plate-width)); }
+.history { position:absolute; right:calc(100% + var(--pitch) - var(--plate-width)); top:0; display:flex; gap:inherit; }
+.tile { flex:none; width:var(--plate-width); height:var(--plate-height); background:center/100% 100% no-repeat;
+  filter:drop-shadow(0 .26cqw .15cqw #0a0e2173); }
+.history .tile { filter:brightness(.76) saturate(.7) drop-shadow(0 .25cqw .16cqw #0a0e21a0); }
+#target { filter:drop-shadow(0 .2cqw .32cqw #0e1128aa) brightness(1.06); }
+.tile[data-color="yellow"] { background-image:url("assets/workshop/plate-yellow.png"); }
+.tile[data-color="blue"] { background-image:url("assets/workshop/plate-blue.png"); }
+.socket {
+  z-index:2; width:9.62cqw; height:15.19cqh; pointer-events:none;
+  stroke-linecap:round; stroke-linejoin:round; fill:none;
+}
+.miss #target { animation:shake 170ms ease-out; }
+@keyframes shake { 25%,75% { transform:translateX(-.22cqw); } 50% { transform:translateX(.22cqw); } }
+.tile[aria-hidden="true"] { visibility:hidden; }
+#game:not(.playing) :is(.stage,.scoreboard,#gauge,#fever-gauge,.socket) {visibility:hidden}
+#panel {position:absolute;inset:0;z-index:10;background:#06111c66;display:grid;place-items:center}
+.card {text-align:center;width:46cqw;padding:2.55cqw 3cqw;background:#0f1a27f7;border-top:.48cqw solid;border-image:linear-gradient(90deg,#ffcd43 50%,#58c2ff 50%) 1;box-shadow:0 .7cqw 2.1cqw #06152566}
+h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw}
+#stats {font-size:1.85cqw;color:#58c2ff}
+#beat-tip {font:550 max(10px,1.2cqw)/1.65 var(--ui-font);color:#c8daeb;margin:1.55cqw 0 0}
+#beat-tip b {color:white}
+#stats:not([hidden]) ~ #beat-tip {display:none}
+#go {background:#ffcd43;color:#0f1a27;border:none;font-weight:800;font-size:2cqw;width:25cqw;padding:1.5cqw;box-shadow:0 .4cqw #000}
+#go:hover {background:#ffdd80}
+#back-to-menu {
+  display:block; margin:1.4cqw auto 0; padding:.5em 1em; border:0;
+  color:#c5def1; background:transparent; font:600 max(11px,1.4cqw)/1.3 var(--ui-font);
+}
+#back-to-menu:hover {color:white}
+#practice-modes {
+  display:grid;grid-template-columns:repeat(3,1fr);gap:1.35cqw .85cqw;width:35cqw;margin:0 auto;
+}
+#practice-label {
+  grid-column:1 / -1;display:flex;align-items:center;justify-content:center;gap:.45em;
+  color:#c5def1;font:650 max(10px,1.32cqw)/1.3 var(--ui-font);
+}
+#practice-label::before,#practice-label::after {content:"";height:1px;background:#385268;flex:1}
+#practice-label svg {width:1.18em;height:1.18em;color:var(--blue)}
+#practice-modes button {
+  padding:1.2cqw 0;border:max(1px,.105cqw) solid #60c1ff;border-radius:.38cqw;
+  background:#19354d;color:#d5efff;white-space:nowrap;font:700 max(11px,1.82cqw)/1.25 var(--numbers);
+  box-shadow:0 .28cqw #07111d;
+}
+#practice-modes button:is(:hover,:focus-visible) {background:#ffcf40;border-color:#ffde83;color:#132238}
+#practice-modes button:active {transform:translateY(.2cqw);box-shadow:none}
+@container (max-width:560px) {
+  .card {width:62cqw;padding:3.5cqw}
+  #go,#practice-modes {width:100%}
+  #go,#practice-modes button {min-height:30px}
+  #go {font-size:13px}
+  #practice-modes {margin-top:2.7cqw;gap:1.3cqw}
+  #stats {font-size:10px}
+  #beat-tip {font-size:min(10px,2.7cqw)}
+  #beat-tip .keyboard {display:none}
+}
+@media(prefers-reduced-motion:reduce){.actor-face,.driving .driver,.miss #target{animation:none}}
+</style>
+</head>
+<body>
+<main id="game" tabindex="-1" data-gauge-position="center" aria-label="색 맞추기 게임" aria-describedby="controls">
+  <p class="sr-only" id="controls">화면을 눌러 같은 색 판의 나사를 조입니다. 우클릭하거나 드릴을 눌러 색을 바꿉니다. P 키로 박자 가이드를 가운데와 상단으로 옮깁니다. 피버 게이지가 0이면 게임 오버입니다. 피버 중에는 박자와 관계없이 빠르게 색을 맞추고 조여 게이지를 채우세요.</p>
+  <div class="shop-wall" aria-hidden="true"></div>
+  <h1 class="stage">
+    <span id="stage-number"></span><span id="stage-name"></span>
+    <span id="stage-progress"></span>
+  </h1>
+  <aside class="scoreboard" aria-label="작업 현황">
+    <span class="score-label">점수</span><strong id="score">00</strong>
+    <span class="clock">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+        <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 3"/>
+      </svg>
+      <span id="stage-clock" role="timer" aria-label="남은 시간">3:00</span>
+    </span>
+  </aside>
+  <div id="fever-gauge" role="meter" aria-label="피버 게이지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="33">
+    <span class="fever-label">
+      <svg viewBox="0 0 16 20" aria-hidden="true"><path fill="currentColor" d="M8 0h7L9.5 7.6H16L3 20l3.5-9H0Z"/></svg>
+      <span id="fever-mode">FEVER</span>
+    </span>
+    <span class="fever-track"><span id="fever-fill"></span></span>
+    <strong id="fever-percent">33%</strong>
+  </div>
+  <div id="gauge" role="group" aria-label="박자 가이드">
+    <svg class="beat-meter" viewBox="-440 -60 880 120" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <defs>
+        <radialGradient id="beat-light">
+          <stop offset=".49" stop-color="white" stop-opacity=".75"/>
+          <stop offset=".69" stop-color="#f4faff" stop-opacity=".4"/>
+          <stop offset="1" stop-color="#f4faff" stop-opacity="0"/>
+        </radialGradient>
+        <polyline id="beat-shape" points="17,-22 -10,0 17,22"/>
+        <polygon id="beat-band" stroke-width="12"/>
+        <g id="chevron">
+          <use href="#beat-shape" stroke="#0c1c30" stroke-width="15"/>
+          <use href="#beat-shape" stroke="currentColor" stroke-width="8.6"/>
+        </g>
+        <path id="bolt-shape" d="M1 -22H18L5 -5H16L-13 22L-6 4H-17Z"/>
+        <g id="fever-bolt">
+          <use href="#bolt-shape" stroke="#ff8f42" stroke-width="13" opacity=".55"/>
+          <use href="#bolt-shape" stroke="#142238" stroke-width="7" fill="currentColor" paint-order="stroke"/>
+          <path d="M2 -19H12L-4 0H-11Z" fill="white" opacity=".65"/>
+        </g>
+      </defs>
+      <g id="beat-side">
+        <g id="beat-window">
+          <use href="#beat-band" fill="#0e223c" stroke="#0e223c" opacity=".48"/>
+          <use href="#beat-band" class="window-light" fill="currentColor" stroke="currentColor"/>
+          <use id="beat-entry" href="#beat-shape" x="126" stroke="white" stroke-width="4.5"/>
+          <use id="beat-exit" href="#beat-shape" x="62" stroke="white" stroke-width="3" opacity=".65"/>
+        </g>
+        <use id="beat-inner" href="#chevron"/>
+        <use id="beat-outer" href="#chevron"/>
+      </g>
+      <use href="#beat-side" transform="scale(-1 1)"/>
+      <g id="beat-center" stroke="#132238">
+        <g class="fever-ring">
+          <path d="M-32 0L-16 -27H16L32 0L16 27H-16Z" stroke-width="7" fill="#481e1d"/>
+          <path d="M-32 0L-16 -27H16L32 0L16 27H-16Z" stroke="#ffab56" stroke-width="4"/>
+        </g>
+        <g class="beat-ring">
+          <circle r="40" fill="url(#beat-light)" stroke="none"/>
+          <circle r="26" stroke-width="8.8"/>
+          <circle r="26" stroke="white" stroke-width="5.3"/>
+        </g>
+        <circle class="tool-color" r="21" stroke-width="3.5"/>
+        <path class="cross-icon" d="M0 -8V8M-8 0H8" stroke-width="5.8"/>
+        <g class="rotation-icon">
+          <path d="M9 -5A10 10 0 1 0 9 4" stroke-width="3.8"/>
+          <path d="M11 -14V-2H-1Z" stroke="none" fill="#132238"/>
+        </g>
+      </g>
+      <g id="beat-hit" opacity="0">
+        <use id="beat-halo" href="#beat-shape" stroke="currentColor" stroke-width="21" opacity=".35"/>
+        <use id="hit-symbol" href="#chevron"/>
+        <use id="beat-flash" href="#beat-shape" stroke="white" stroke-width="4.5"/>
+      </g>
+      <use href="#beat-hit" transform="scale(-1 1)"/>
+    </svg>
+    <div class="gauge-caption">
+      <button id="color-cue" type="button" hidden></button>
+      <span id="gauge-feedback" role="status"></span>
+    </div>
+  </div>
+  <div class="workstation">
+    <div class="operator" aria-hidden="true"><div class="actor-body"></div><div class="actor-face"></div><div class="driver"></div></div>
+    <button type="button" id="swatch" title="드릴 색 변경"><span class="sr-only" id="selected-name">노랑</span></button>
+  </div>
+  <section class="rail" aria-label="나사 판이 이동하는 벨트">
+    <div class="carrier">
+      <div class="belt-surface" aria-hidden="true"></div>
+      <div class="train">
+        <div class="history" aria-hidden="true"></div>
+        <div id="target" class="tile" role="img"></div>
+        <div class="preview tile" role="img"></div><div class="preview tile" role="img"></div>
+        <div class="preview tile" role="img"></div><div class="preview tile" role="img"></div>
+        <div class="preview tile" role="img"></div>
+        <div id="incoming" class="tile"></div>
+      </div>
+    </div>
+    <svg class="socket" viewBox="-92 -82 184 164" aria-hidden="true">
+      <defs><path id="corners" d="M-69 -77H-87V-59M69 -77H87V-59M-69 77H-87V59M69 77H87V59"/></defs>
+      <use href="#corners" stroke="#132238" stroke-opacity=".72" stroke-width="7"/>
+      <use href="#corners" stroke="white" stroke-width="3.8"/>
+    </svg>
+  </section>
+  <section id="panel">
+    <div class="card">
+      <h2 id="title">COLOR RAIL</h2>
+      <p id="stats" hidden></p>
+      <button id="go" type="button" hidden disabled></button>
+      <button id="back-to-menu" type="button" hidden>메인 메뉴</button>
+      <div id="practice-modes" role="group" aria-labelledby="practice-label" title="음악 없이 박자 소리만 재생합니다">
+        <span id="practice-label">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M4 21 9 3h4l5 18Z M5 17h12 M11 17 20 4 M14.5 8l4 2.8"/>
+          </svg>
+          박자 실험
+        </span>
+        <button id="practice" type="button" value="120"></button>
+        <button id="practice-180" type="button" value="180"></button>
+        <button id="practice-240" type="button" value="240"></button>
+      </div>
+      <p id="beat-tip"><b>조이기</b> 화면 탭<span class="keyboard"> · 스페이스</span>　<b>색 변경</b> 드릴 탭<span class="keyboard"> · ← →</span><br>두 박자 연속 성공부터 충전 · 100% 피버</p>
+    </div>
+  </section>
+  <button type="button" id="options-button" aria-controls="options" aria-expanded="false" title="옵션 · P 키로 박자 가이드 위치 전환">
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <path d="M3 6h3m6 0h9M3 18h9m6 0h3"/><circle cx="9" cy="6" r="3"/><circle cx="15" cy="18" r="3"/>
+    </svg>
+    옵션
+  </button>
+  <section id="options" aria-label="옵션" hidden>
+    <button type="button" id="options-close" aria-label="옵션 닫기">×</button>
+    <fieldset>
+      <legend>박자 가이드 위치</legend>
+      <label><input type="radio" name="gauge-position" value="center" checked>가운데</label>
+      <label><input type="radio" name="gauge-position" value="top">상단</label>
+    </fieldset>
+    <p><kbd>P</kbd> 플레이 중 위치 전환</p>
+    <button type="button" id="end-practice" hidden>실험 종료</button>
+  </section>
+</main>
+<script src="work-song.js"></script>
+<script src="story.js"></script>
+</body></html>

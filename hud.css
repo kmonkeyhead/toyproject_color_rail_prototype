@@ -1,0 +1,156 @@
+#game {
+  --ui-font:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+  --numbers:Bahnschrift,"Segoe UI",sans-serif;
+  --yellow:#ffcf40;
+  --blue:#56bfff;
+}
+
+.stage, .scoreboard {
+  position:absolute; top:3.7%; z-index:4; margin:0; pointer-events:none;
+  display:grid; align-items:center; row-gap:.65cqh; min-height:8.7cqh;
+  color:#fcfdff; filter:drop-shadow(0 .12cqw .15cqw #0c1627cb);
+  text-shadow:0 1px 2px #13223899; font:700 max(11px,1.5cqw)/1.1 var(--ui-font);
+  font-variant-numeric:tabular-nums;
+}
+.stage { left:4.48%; grid-template-columns:auto 1fr; column-gap:.9cqw; }
+#stage-number { font:680 1.24em/1 var(--numbers); }
+#stage-name { border-left:max(1px,.1cqw) solid #fff9; padding-left:.9cqw; }
+#stage-progress { grid-column:1/-1; font-size:.93em; font-weight:600; }
+.scoreboard { right:4.48%; grid-template-columns:auto auto; column-gap:.8cqw; justify-items:end; }
+.score-label { font-size:.85em; }
+#score { font:650 1.55em/1 var(--numbers); }
+.clock { grid-column:1/-1; display:flex; gap:.62cqw; align-items:center; font:550 1.07em/1 var(--numbers); }
+.clock svg { width:.75em; height:.75em; }
+
+/* The gauge stays above the helmet regardless of where the beat guide is anchored. */
+#fever-gauge {
+  --charge:#65f3bc;
+  position:absolute; left:50%; top:14.3%; transform:translate(-50%,-50%); z-index:5;
+  width:34cqw; height:5.35cqh; pointer-events:none;
+  display:grid; grid-template-columns:6.15cqw 1fr 4cqw; gap:.65cqw; align-items:center;
+  padding:0 .95cqw; color:white; font:700 1.32cqw/1 var(--numbers); font-variant-numeric:tabular-nums;
+  background:linear-gradient(#263b50,#102033); border:1px solid #a4bbcc;
+  box-shadow:0 .18cqw .35cqw #08172c66,inset 0 0 0 .15cqw #0a1726;
+  border-radius:.58cqw;
+}
+.fever-label { display:flex; align-items:center; gap:.3cqw; color:var(--charge); white-space:nowrap; }
+.fever-label svg { width:1.05cqw; height:1.45cqw; }
+#fever-percent { font-size:1.12em; text-align:right; }
+.fever-track {
+  position:relative; height:1.45cqw; border-radius:.18cqw; overflow:hidden;
+  background:#40556a; box-shadow:0 0 0 .15cqw #081625;
+}
+#fever-fill {
+  display:block; height:100%; transform-origin:left; background:var(--charge);
+  box-shadow:inset 0 .27cqw #ffffff54,inset 0 -.2cqw #0002;
+}
+.fever-track::before, .fever-track::after {
+  content:""; position:absolute; inset:0; z-index:1;
+}
+.fever-track::before {
+  background:linear-gradient(to left,#0d2031 10%,transparent 10%) left/3.333333% 100%;
+}
+.fever-track::after {
+  background:linear-gradient(to right,transparent 33%,white 33% 33.67%,transparent 33.67% 66.33%,white 66.33% 67%,transparent 67%);
+}
+[data-beat-mode="double"] #fever-gauge { --charge:#ffda54; }
+[data-beat-mode="double"] #fever-mode { font:800 1.2cqw/1 var(--ui-font); }
+[data-beat-mode="fever"] #fever-gauge {
+  --charge:#ff955a; border-color:#ffcc78;
+  box-shadow:0 0 1cqw #ff712aa6,inset 0 0 0 .15cqw #32181a;
+}
+[data-beat-mode="fever"] .fever-track::after {
+  background:linear-gradient(to right,transparent 49.5%,white 49.5% 50.5%,transparent 50.5%);
+}
+.charging #fever-fill { animation:recharge 160ms ease-out; }
+.soft-hit.charging #fever-fill {
+  animation-duration:110ms; --flash:color-mix(in srgb,var(--charge) 62%,#fff1ac);
+}
+@keyframes recharge { from { background:var(--flash,#fff1ac); } to { background:var(--charge); } }
+#fever-gauge.low { --charge:#ff6864; border-color:var(--charge); }
+
+/* Both anchors use one SVG. Changing position leaves the song and beat phase intact. */
+#gauge {
+  position:absolute; z-index:5; inset:0; pointer-events:none;
+  --tool:var(--yellow); --plate:var(--yellow);
+}
+#game[data-choice="blue"] #gauge { --tool:var(--blue); }
+#game[data-target-color="blue"] #gauge { --plate:var(--blue); }
+.beat-meter, .gauge-caption { position:absolute; left:50%; transform:translate(-50%,-50%); }
+.beat-meter { width:44%; top:68.518519%; overflow:visible; color:var(--plate); }
+.fever-ring { display:none; }
+[data-beat-mode="fever"] .fever-ring { display:inline; }
+.tool-color { fill:var(--tool); }
+/* Inherit across the mirrored SVG <use> so both sides light together. */
+#gauge.bonus { --window-opacity:.53; }
+#gauge.good { --window-opacity:.29; }
+.good .beat-ring { display:inline; opacity:.42; }
+.soft-hit #beat-halo { opacity:.16; }
+.soft-hit #gauge-feedback { font-size:max(9px,.85em); color:#d4eeff; }
+.window-light { opacity:var(--window-opacity,.15); }
+.beat-ring, .rotation-icon, .needs-switch .cross-icon { display:none; }
+.bonus .beat-ring, .needs-switch .rotation-icon { display:inline; }
+.gauge-caption {
+  top:89%; width:max-content; display:flex; align-items:center; gap:1.1cqw;
+  font:760 max(10px,1.36cqw)/1.2 var(--ui-font); color:white;
+  paint-order:stroke fill; -webkit-text-stroke:.14cqw #132238;
+  text-shadow:0 1px 2px #14243e;
+}
+#color-cue {
+  position:relative; pointer-events:auto; border:0; padding:0; background:transparent;
+  color:var(--plate); text-shadow:inherit; paint-order:inherit;
+}
+#color-cue::before { content:""; position:absolute; inset:-.45em -.5em; }
+#gauge-feedback:empty { display:none; }
+[data-gauge-position="top"] .beat-meter { width:49.958333%; top:6.481481%; }
+
+/* Keep the options clear of the drill, plate and feedback during a live comparison. */
+#options-button, #options {
+  position:absolute; right:2.5cqw; z-index:11; color:#f5f8ff;
+  font:600 clamp(12px,1.1cqw,21px)/1.25 var(--ui-font);
+}
+#options-button {
+  bottom:1.25cqh; min-height:30px; height:5.2cqh; padding:0 .85em;
+  display:flex; align-items:center; gap:.45em;
+  background:#111d30c9; border:1px solid #e5efff6b; border-radius:.45em;
+}
+#options-button svg { width:1.15em; height:1.15em; }
+#options-button:hover, #options-button[aria-expanded="true"] { background:#243a59; border-color:#d4e6ff; }
+#options {
+  bottom:calc(1.25cqh + max(30px,5.2cqh) + .5em); z-index:12;
+  width:15.5em; padding:1.05em; border-radius:.7em;
+  background:#101c2efb; border:1px solid #869cb972; box-shadow:0 .5em 2em #050f2055;
+}
+.playing #options { bottom:36cqh; }
+#options-close {
+  position:absolute; top:.3em; right:.35em; padding:0; width:1.85em; height:1.85em;
+  font-size:1.35em; color:#dae4f2; background:transparent; border:0;
+}
+#options fieldset { display:flex; gap:.5em; min-width:0; margin:0; padding:0; border:0; }
+#options legend { padding:0; margin-bottom:1em; font-weight:750; }
+#options label {
+  flex:1; display:flex; align-items:center; justify-content:center; padding:.73em .3em;
+  gap:.45em; border:1px solid #54647d; border-radius:.4em; cursor:pointer;
+}
+#options input { margin:0; accent-color:var(--yellow); width:1em; height:1em; cursor:pointer; }
+#options label:has(:checked) { color:var(--yellow); border-color:var(--yellow); background:#ffcf4012; }
+#options label:has(:focus-visible) { outline:2px solid white; outline-offset:2px; }
+#options p { margin:1.1em 0 0; color:#b9c9df; font-size:.9em; font-weight:500; }
+#options kbd { font:600 1em var(--numbers); color:white; border:1px solid #bcc9df80; padding:.08em .4em; border-radius:.25em; }
+
+#end-practice {
+  width:100%;padding:.58em;margin-top:1em;color:#e8f6ff;border-radius:.4em;
+  background:#20364b;border:1px solid #6385a3;
+}
+#end-practice:hover {background:#314e68}
+
+@container (max-width:560px) {
+  .stage, .scoreboard { top:2%; }
+  #fever-gauge { width:42cqw; grid-template-columns:8.8cqw 1fr 5.8cqw; font-size:1.84cqw; }
+  [data-beat-mode="double"] #fever-mode { font-size:1.7cqw; }
+  #options-button { bottom:.4cqh; min-height:24px; font-size:10px; }
+  #options { width:13.5em; font-size:11px; padding:.8em; }
+  .playing #options { bottom:min(38cqh,100cqh - 120px); }
+  #options p { display:none; }
+  .gauge-caption { gap:.5em; }
+}
