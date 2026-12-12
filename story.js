@@ -9,7 +9,7 @@ const makePractice = bpm => makeStage({
 });
 const $ = id => document.getElementById(id);
 const game = $('game'), gauge = $('gauge');
-const inner = $('beat-inner'), outer = $('beat-outer'), center = $('beat-center');
+const inner = $('beat-inner'), center = $('beat-center');
 const hitMarker = $('beat-hit'), hitFlash = $('beat-flash');
 const feverGauge = $('fever-gauge');
 // Gauge changes are percentage points. Drain rates use seconds, the song clock uses ms.
@@ -26,6 +26,7 @@ const edgeAt = x => Array.from($('beat-shape').points, p => (p.x + x) + ',' + p.
 $('beat-band').setAttribute('points', [...edgeAt(entryX), ...edgeAt(exitX).reverse()].join(' '));
 const travelSpeed = (entryX - exitX) / (2 * beatWindow);
 const options = $('options'), optionsButton = $('options-button');
+const positionKey = 'color-rail.gauge-position';
 const tiles = [...document.querySelectorAll('.train > .tile')];
 const historyRow = document.querySelector('.history');
 const carrier = document.querySelector('.carrier');
@@ -118,7 +119,7 @@ function drawFever() {
     $('fever-mode').textContent = active ? 'FEVER!' : mode === 'double' ? '박자 ×2' : 'FEVER';
     gauge.setAttribute('aria-label', active ? '피버 · 박자와 관계없이 조이기' : '박자 가이드');
     $('beat-window').setAttribute('display',active ? 'none' : 'inline');
-    for (const marker of [inner,outer,$('hit-symbol')]) {
+    for (const marker of [inner,$('hit-symbol')]) {
       marker.setAttribute('href',active ? '#fever-bolt' : '#chevron');
     }
     for (const outline of [$('beat-halo'),hitFlash]) {
@@ -137,17 +138,12 @@ function drawFever() {
   }
 }
 
-function setGuideOption(name, value, save = true) {
-  const choices = [...options.querySelectorAll(`input[name="${name}"]`)];
-  const choice = choices.find(input => input.value === value) || choices.find(input => input.defaultChecked);
-  choice.checked = true;
-  game.setAttribute('data-' + name, choice.value);
-  if (name === 'beat-display') {
-    outer.setAttribute('display',choice.value === 'all' ? 'inline' : 'none');
-    if (song) drawBeat(fever.time);
-  }
+function setGaugePosition(position, save = true) {
+  const value = position === 'top' ? 'top' : 'center';
+  game.dataset.gaugePosition = value;
+  options.querySelector('input[value="' + value + '"]').checked = true;
   if (save) {
-    try { localStorage.setItem('color-rail.' + name, choice.value); } catch { /* Storage can be blocked on file://. */ }
+    try { localStorage.setItem(positionKey, value); } catch { /* Storage can be blocked on file://. */ }
   }
 }
 
@@ -158,14 +154,12 @@ function showOptions(open) {
   focus.focus({preventScroll:true});
 }
 
-for (const name of ['gauge-position','beat-display']) {
-  let saved;
-  try { saved = localStorage.getItem('color-rail.' + name); } catch { /* Keep the default. */ }
-  setGuideOption(name, saved, false);
-}
+let savedPosition;
+try { savedPosition = localStorage.getItem(positionKey); } catch { /* Keep the default. */ }
+setGaugePosition(savedPosition, false);
 optionsButton.onclick = () => showOptions(options.hidden);
 $('options-close').onclick = () => showOptions(false);
-options.onchange = e => setGuideOption(e.target.name, e.target.value);
+options.onchange = e => setGaugePosition(e.target.value);
 
 // Fever bolts keep moving at double tempo. Their position never gates a success.
 const beatX = d => fever.mode === 'fever'
@@ -186,7 +180,7 @@ function clearHit() {
 }
 
 function drawHit(t, cueBeat) {
-  // Finish the pulse before the next GOOD window, even on a tempo change.
+  // The pulse owns the only marker until the next GOOD window, even on a tempo change.
   const interval = beatInterval();
   const nextStart = hit.beat + interval - (fever.mode === 'fever' ? 0 : goodWindow / beatRate());
   const duration = Math.max(1, Math.min(210, interval * .45, nextStart - hit.start));
@@ -210,37 +204,25 @@ function drawHit(t, cueBeat) {
   hitFlash.setAttribute('opacity',(hit.good ? .45 : 1) * (1 - shrink));
 }
 
-// The preview passes its position to the current cue halfway between beats.
-function drawPreview(d, active) {
-  const progress = Math.max(0, .5 + d / stage.beat);
-  const opacity = progress * (2 - progress);
-  outer.setAttribute('transform', `translate(${beatX(d - stage.beat)} 0) scale(${.88 + .12 * opacity})`);
-  outer.setAttribute('opacity', opacity);
-  // Fade the current cue out as the preview moves into its place.
-  const fadeMs = Math.min(110, stage.beat / 2 - goodWindow);
-  const fade = active ? (d / stage.beat - .3) * 5 : (d - goodWindow) / fadeMs;
-  return 1 - fade;
-}
-
+// At -90 ms the whole chevron lines up with the outer edge. At +90 ms
+// it reaches the inner edge. Only a scored input replaces the moving pair.
 function drawBeat(t) {
   const active = fever.mode === 'fever';
-  const preview = game.dataset.beatDisplay === 'all';
   let beat = nearestBeat(t);
-  // In single mode the next cue takes over as soon as the old window expires.
-  if (!preview && !active && beatOffset(t,beat) > goodWindow + 1e-7) beat += beatInterval();
+  // Retire an expired cue immediately instead of carrying it past the target.
+  if (!active && beatOffset(t,beat) > goodWindow + 1e-7) beat += beatInterval();
   const d = beatOffset(t, beat);
   const credit = active ? 0 : beatCredit(d);
   const x = beatX(d);
   const focus = Math.max(0, 1 - Math.abs(d) / beatWindow);
+  // Fade in from outside the target, reaching full brightness by the early GOOD edge.
   const fadeMs = Math.min(80, stage.beat - 2 * goodWindow);
-  const opacity = preview ? drawPreview(d, active)
-    : active ? (.5 - Math.abs(d) / stage.beat) * 8 : (d + stage.beat - goodWindow) / fadeMs;
+  const opacity = active ? (.5 - Math.abs(d) / stage.beat) * 8 : (d + stage.beat - goodWindow) / fadeMs;
   gauge.classList.toggle('bonus', credit === 1);
   gauge.classList.toggle('good', credit === .5);
   if (hit) drawHit(t, beat);
   inner.setAttribute('transform', `translate(${x} 0)`);
-  const replaced = hit && (!preview || hit.beat >= beat - 1e-7);
-  inner.setAttribute('opacity', replaced ? 0 : Math.min(1,Math.max(0,opacity)));
+  inner.setAttribute('opacity', hit ? 0 : Math.min(1,Math.max(0,opacity)));
   const scale = 1.06 + .10*credit + .14*focus;
   center.setAttribute('transform', `scale(${reduceMotion.matches ? 1.06 : scale})`);
 }
@@ -469,7 +451,7 @@ document.onkeydown = e => {
   if (e.code === 'Escape') { menu(); return; }
   if (!song) return;
   if (e.code === 'KeyP') {
-    setGuideOption('gauge-position',game.dataset.gaugePosition === 'center' ? 'top' : 'center');
+    setGaugePosition(game.dataset.gaugePosition === 'center' ? 'top' : 'center');
     return;
   }
   if (e.target === optionsButton) return;
