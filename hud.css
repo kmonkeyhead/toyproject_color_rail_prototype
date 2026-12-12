@@ -51,7 +51,13 @@
   background:linear-gradient(to left,#0d2031 10%,transparent 10%) left/3.333333% 100%;
 }
 .fever-track::after {
-  background:linear-gradient(to right,transparent 33%,white 33% 33.67%,transparent 33.67% 66.33%,white 66.33% 67%,transparent 67%);
+  --dividers:linear-gradient(to right,transparent 33%,white 33% 33.67%,transparent 33.67% 66.33%,white 66.33% 67%,transparent 67%);
+  background:var(--dividers);
+}
+/* The two cells before the 2/3 mark show the margin for staying at double tempo. */
+[data-beat-mode="double"] .fever-track::after {
+  background:var(--dividers),linear-gradient(to right,transparent 59.67%,white 59.67% 60.33%,
+    #ff691885 60.33% 66.67%,transparent 66.67%);
 }
 [data-beat-mode="double"] #fever-gauge { --charge:#ffda54; }
 [data-beat-mode="double"] #fever-mode { font:800 1.2cqw/1 var(--ui-font); }

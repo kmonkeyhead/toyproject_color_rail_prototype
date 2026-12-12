@@ -9,7 +9,7 @@
 <link rel="icon" href="assets/workshop/plate-yellow.png">
 <link rel="preload" as="image" href="assets/workshop/drill-blue.png">
 <link rel="preload" as="image" href="assets/workshop/plate-blue.png">
-<link rel="stylesheet" href="hud.css">
+<link rel="stylesheet" href="hud.css?v=4">
 <style>
 * { box-sizing:border-box; }
 :root { color-scheme:dark; font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif; }
@@ -117,7 +117,7 @@ h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw
 </head>
 <body>
 <main id="game" tabindex="-1" data-gauge-position="center" aria-label="색 맞추기 게임" aria-describedby="controls">
-  <p class="sr-only" id="controls">화면을 눌러 같은 색 판의 나사를 조입니다. 우클릭하거나 드릴을 눌러 색을 바꿉니다. P 키로 박자 가이드를 가운데와 상단으로 옮깁니다. 피버 게이지가 0이면 게임 오버입니다. 피버 중에는 박자와 관계없이 빠르게 색을 맞추고 조여 게이지를 채우세요.</p>
+  <p class="sr-only" id="controls">화면을 눌러 같은 색 판의 나사를 조입니다. 우클릭하거나 드릴을 눌러 색을 바꿉니다. P 키로 박자 가이드를 가운데와 상단으로 옮깁니다. 피버 게이지가 0이면 게임 오버입니다. 게이지가 3분의 2에 도달하면 박자가 두 배로 빨라지고 60% 미만에서 원래 속도로 돌아옵니다. 피버 중에는 박자와 관계없이 빠르게 색을 맞추고 조여 게이지를 채우세요.</p>
   <div class="shop-wall" aria-hidden="true"></div>
   <h1 class="stage">
     <span id="stage-number"></span><span id="stage-name"></span>
@@ -259,5 +259,5 @@ h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw
   </section>
 </main>
 <script src="work-song.js"></script>
-<script src="story.js?v=2"></script>
+<script src="story.js?v=4"></script>
 </body></html>

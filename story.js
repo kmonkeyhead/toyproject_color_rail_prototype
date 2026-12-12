@@ -16,7 +16,9 @@ const feverGauge = $('fever-gauge');
 const rules = {
   beatGain:2, doubleBeatGain:1, offBeatLoss:.25, missedBeatLoss:1,
   feverGain:4, missLoss:8, feverMissLoss:20,
-  feverDrainPerSecond:20, feverAcceleration:1, doubleAt:200/3, exitAt:50
+  feverDrainPerSecond:20, feverAcceleration:1, exitAt:50,
+  // Hold double tempo for one fifth of a gauge section below the entry threshold.
+  doubleAt:200/3, doubleHoldAt:60
 };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const beatWindow = 90, goodWindow = 110;
@@ -65,7 +67,8 @@ function changeFever(amount) {
   const value = fever.value + amount;
   fever.value = value < 1e-7 ? 0 : value >= 100 - 1e-7 ? 100 : value;
   const active = fever.mode === 'fever' ? fever.value > rules.exitAt + 1e-7 : fever.value === 100;
-  const mode = active ? 'fever' : fever.value >= rules.doubleAt - 1e-7 ? 'double' : 'normal';
+  const doubleThreshold = fever.mode === 'double' ? rules.doubleHoldAt : rules.doubleAt;
+  const mode = active ? 'fever' : fever.value >= doubleThreshold - 1e-7 ? 'double' : 'normal';
   if (mode === fever.mode) return;
   if (mode === 'double' || fever.mode === 'fever') {
     // Never charge for half-beats before double speed, or beats that passed in fever.
@@ -127,9 +130,10 @@ function drawFever() {
     }
     if (stage.isPractice) $('stage-name').textContent = (stage.bpm * beatRate()) + ' BPM';
   }
-  // Keep the readout on the same side of each threshold as the current mode.
+  // Don't round a drop below the speed threshold back up to 60%.
+  const normalMax = value < rules.doubleHoldAt - 1e-7 ? rules.doubleHoldAt - 1 : 66;
   const percent = active ? Math.ceil(value) : value === 0 ? 0
-    : Math.min(mode === 'double' ? 99 : 66, Math.max(1, Math.round(value)));
+    : Math.min(mode === 'double' ? 99 : normalMax, Math.max(1, Math.round(value)));
   feverGauge.classList.toggle('low',value < 15);
   $('fever-fill').style.transform = 'scaleX(' + value / 100 + ')';
   if (feverGauge.getAttribute('aria-valuenow') !== String(percent)) {
