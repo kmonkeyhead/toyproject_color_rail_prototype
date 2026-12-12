@@ -149,7 +149,7 @@ h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw
           <stop offset="1" stop-color="#f4faff" stop-opacity="0"/>
         </radialGradient>
         <polyline id="beat-shape" points="17,-22 -10,0 17,22"/>
-        <polygon id="beat-band" stroke-width="12"/>
+        <polygon id="beat-band"/>
         <g id="chevron">
           <use href="#beat-shape" stroke="#0c1c30" stroke-width="15"/>
           <use href="#beat-shape" stroke="currentColor" stroke-width="8.6"/>
@@ -162,14 +162,12 @@ h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw
         </g>
       </defs>
       <g id="beat-side">
-        <g id="beat-window">
+        <g id="beat-window" stroke-width="12">
           <use href="#beat-band" fill="#0e223c" stroke="#0e223c" opacity=".48"/>
           <use href="#beat-band" class="window-light" fill="currentColor" stroke="currentColor"/>
-          <use id="beat-entry" href="#beat-shape" x="126" stroke="white" stroke-width="4.5"/>
-          <use id="beat-exit" href="#beat-shape" x="62" stroke="white" stroke-width="3" opacity=".65"/>
+          <use href="#beat-band" fill="none" stroke="#f1f6ff" stroke-width="2.6" opacity=".65"/>
         </g>
         <use id="beat-inner" href="#chevron"/>
-        <use id="beat-outer" href="#chevron"/>
       </g>
       <use href="#beat-side" transform="scale(-1 1)"/>
       <g id="beat-center" stroke="#132238">
@@ -261,5 +259,5 @@ h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw
   </section>
 </main>
 <script src="work-song.js"></script>
-<script src="story.js"></script>
+<script src="story.js?v=2"></script>
 </body></html>
