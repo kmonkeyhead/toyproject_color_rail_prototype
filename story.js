@@ -9,26 +9,30 @@ const makePractice = bpm => makeStage({
 });
 const $ = id => document.getElementById(id);
 const game = $('game'), gauge = $('gauge');
-const inner = $('beat-inner'), center = $('beat-center');
+const inner = $('beat-inner'), outer = $('beat-outer'), center = $('beat-center');
 const hitMarker = $('beat-hit'), hitFlash = $('beat-flash');
 const feverGauge = $('fever-gauge');
 // Gauge changes are percentage points. Drain rates use seconds, the song clock uses ms.
 const rules = {
   beatGain:2, doubleBeatGain:1, offBeatLoss:.25, missedBeatLoss:1,
   feverGain:4, missLoss:8, feverMissLoss:20,
-  feverDrainPerSecond:20, feverAcceleration:1, exitAt:50,
-  // Hold double tempo for one fifth of a gauge section below the entry threshold.
-  doubleAt:200/3, doubleHoldAt:60
+  feverDrainPerSecond:20, feverAcceleration:1,
+  doubleAt:200/3, exitAt:50
 };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const beatWindow = 90, goodWindow = 110;
 // Sweep the moving chevron's exact shape between the two bonus boundaries.
-const entryX = 126, exitX = 62;
+const entryX = $('beat-entry').x.baseVal.value, exitX = $('beat-exit').x.baseVal.value;
 const edgeAt = x => Array.from($('beat-shape').points, p => (p.x + x) + ',' + p.y);
 $('beat-band').setAttribute('points', [...edgeAt(entryX), ...edgeAt(exitX).reverse()].join(' '));
-const travelSpeed = (entryX - exitX) / (2 * beatWindow);
+const bandWidth = entryX - exitX;
+const travelSpeed = bandWidth / (2 * beatWindow);
 const options = $('options'), optionsButton = $('options-button');
-const positionKey = 'color-rail.gauge-position';
+const guideKeys = {
+  'gauge-position':'color-rail.gauge-position',
+  'beat-display':'color-rail.beat-display.v2',
+  'beat-spacing':'color-rail.beat-spacing'
+};
 const tiles = [...document.querySelectorAll('.train > .tile')];
 const historyRow = document.querySelector('.history');
 const carrier = document.querySelector('.carrier');
@@ -66,9 +70,11 @@ function registerBeat(beat) {
 function changeFever(amount) {
   const value = fever.value + amount;
   fever.value = value < 1e-7 ? 0 : value >= 100 - 1e-7 ? 100 : value;
-  const active = fever.mode === 'fever' ? fever.value > rules.exitAt + 1e-7 : fever.value === 100;
-  const doubleThreshold = fever.mode === 'double' ? rules.doubleHoldAt : rules.doubleAt;
-  const mode = active ? 'fever' : fever.value >= doubleThreshold - 1e-7 ? 'double' : 'normal';
+  // Both fast modes end at 50%. Starting double tempo still requires two thirds.
+  const aboveExit = fever.value > rules.exitAt + 1e-7;
+  const active = fever.mode === 'fever' ? aboveExit : fever.value === 100;
+  const doubled = fever.mode === 'double' ? aboveExit : fever.value >= rules.doubleAt - 1e-7;
+  const mode = active ? 'fever' : doubled ? 'double' : 'normal';
   if (mode === fever.mode) return;
   if (mode === 'double' || fever.mode === 'fever') {
     // Never charge for half-beats before double speed, or beats that passed in fever.
@@ -122,7 +128,7 @@ function drawFever() {
     $('fever-mode').textContent = active ? 'FEVER!' : mode === 'double' ? '박자 ×2' : 'FEVER';
     gauge.setAttribute('aria-label', active ? '피버 · 박자와 관계없이 조이기' : '박자 가이드');
     $('beat-window').setAttribute('display',active ? 'none' : 'inline');
-    for (const marker of [inner,$('hit-symbol')]) {
+    for (const marker of [inner,outer,$('hit-symbol')]) {
       marker.setAttribute('href',active ? '#fever-bolt' : '#chevron');
     }
     for (const outline of [$('beat-halo'),hitFlash]) {
@@ -130,10 +136,10 @@ function drawFever() {
     }
     if (stage.isPractice) $('stage-name').textContent = (stage.bpm * beatRate()) + ' BPM';
   }
-  // Don't round a drop below the speed threshold back up to 60%.
-  const normalMax = value < rules.doubleHoldAt - 1e-7 ? rules.doubleHoldAt - 1 : 66;
-  const percent = active ? Math.ceil(value) : value === 0 ? 0
-    : Math.min(mode === 'double' ? 99 : normalMax, Math.max(1, Math.round(value)));
+  // Keep the display above 50% until the tempo actually drops.
+  const percent = active ? Math.ceil(value)
+    : mode === 'double' ? Math.min(99, Math.max(rules.exitAt + 1, Math.round(value)))
+    : value === 0 ? 0 : Math.min(66, Math.max(1, Math.round(value)));
   feverGauge.classList.toggle('low',value < 15);
   $('fever-fill').style.transform = 'scaleX(' + value / 100 + ')';
   if (feverGauge.getAttribute('aria-valuenow') !== String(percent)) {
@@ -142,12 +148,17 @@ function drawFever() {
   }
 }
 
-function setGaugePosition(position, save = true) {
-  const value = position === 'top' ? 'top' : 'center';
-  game.dataset.gaugePosition = value;
-  options.querySelector('input[value="' + value + '"]').checked = true;
+function setGuideOption(name, value, save = true) {
+  const choices = [...options.querySelectorAll(`input[name="${name}"]`)];
+  const choice = choices.find(input => input.value === value) || choices.find(input => input.defaultChecked);
+  choice.checked = true;
+  game.setAttribute('data-' + name, choice.value);
+  if (name === 'beat-display') {
+    outer.setAttribute('display',choice.value === 'all' ? 'inline' : 'none');
+  }
+  if (song && name !== 'gauge-position') drawBeat(fever.time);
   if (save) {
-    try { localStorage.setItem(positionKey, value); } catch { /* Storage can be blocked on file://. */ }
+    try { localStorage.setItem(guideKeys[name], choice.value); } catch { /* Storage can be blocked on file://. */ }
   }
 }
 
@@ -158,17 +169,24 @@ function showOptions(open) {
   focus.focus({preventScroll:true});
 }
 
-let savedPosition;
-try { savedPosition = localStorage.getItem(positionKey); } catch { /* Keep the default. */ }
-setGaugePosition(savedPosition, false);
+for (const [name, key] of Object.entries(guideKeys)) {
+  let saved;
+  try { saved = localStorage.getItem(key); } catch { /* Keep the default. */ }
+  setGuideOption(name, saved, false);
+}
 optionsButton.onclick = () => showOptions(options.hidden);
 $('options-close').onclick = () => showOptions(false);
-options.onchange = e => setGaugePosition(e.target.value);
+options.onchange = e => setGuideOption(e.target.name, e.target.value);
 
-// Fever bolts keep moving at double tempo. Their position never gates a success.
-const beatX = d => fever.mode === 'fever'
-  ? 124 - 96 * d / stage.beat
-  : entryX - (d + beatWindow) * travelSpeed;
+function beatX(d) {
+  const narrow = game.dataset.beatSpacing === 'narrow';
+  // Both bolt speeds end at the same distance from the drill.
+  if (fever.mode === 'fever') return 76 + (narrow ? 96 : 144) * (.5 - d / stage.beat);
+  // Only standard spacing adds an extra band width per beat before the timing marks.
+  const untilEntry = -beatWindow - d;
+  const speed = !narrow && untilEntry > 0 ? travelSpeed + bandWidth / stage.beat : travelSpeed;
+  return entryX + untilEntry * speed;
+}
 
 // Capture the exact position before this hit can change the plate or tempo.
 function pulseBeat(t, beat, good) {
@@ -184,7 +202,7 @@ function clearHit() {
 }
 
 function drawHit(t, cueBeat) {
-  // The pulse owns the only marker until the next GOOD window, even on a tempo change.
+  // Finish the pulse before the next GOOD window, even on a tempo change.
   const interval = beatInterval();
   const nextStart = hit.beat + interval - (fever.mode === 'fever' ? 0 : goodWindow / beatRate());
   const duration = Math.max(1, Math.min(210, interval * .45, nextStart - hit.start));
@@ -208,25 +226,37 @@ function drawHit(t, cueBeat) {
   hitFlash.setAttribute('opacity',(hit.good ? .45 : 1) * (1 - shrink));
 }
 
-// At -90 ms the whole chevron lines up with the outer edge. At +90 ms
-// it reaches the inner edge. Only a scored input replaces the moving pair.
+// The preview passes its position to the current cue halfway between beats.
+function drawPreview(d, active) {
+  const progress = Math.max(0, .5 + d / stage.beat);
+  const opacity = progress * (2 - progress);
+  outer.setAttribute('transform', `translate(${beatX(d - stage.beat)} 0) scale(${.88 + .12 * opacity})`);
+  outer.setAttribute('opacity', opacity);
+  // Fade the current cue out as the preview moves into its place.
+  const fadeMs = Math.min(110, stage.beat / 2 - goodWindow);
+  const fade = active ? (d / stage.beat - .3) * 5 : (d - goodWindow) / fadeMs;
+  return 1 - fade;
+}
+
 function drawBeat(t) {
   const active = fever.mode === 'fever';
+  const preview = game.dataset.beatDisplay === 'all';
   let beat = nearestBeat(t);
-  // Retire an expired cue immediately instead of carrying it past the target.
-  if (!active && beatOffset(t,beat) > goodWindow + 1e-7) beat += beatInterval();
+  // In single mode the next cue takes over as soon as the old window expires.
+  if (!preview && !active && beatOffset(t,beat) > goodWindow + 1e-7) beat += beatInterval();
   const d = beatOffset(t, beat);
   const credit = active ? 0 : beatCredit(d);
   const x = beatX(d);
   const focus = Math.max(0, 1 - Math.abs(d) / beatWindow);
-  // Fade in from outside the target, reaching full brightness by the early GOOD edge.
   const fadeMs = Math.min(80, stage.beat - 2 * goodWindow);
-  const opacity = active ? (.5 - Math.abs(d) / stage.beat) * 8 : (d + stage.beat - goodWindow) / fadeMs;
+  const opacity = preview ? drawPreview(d, active)
+    : active ? (.5 - Math.abs(d) / stage.beat) * 8 : (d + stage.beat - goodWindow) / fadeMs;
   gauge.classList.toggle('bonus', credit === 1);
   gauge.classList.toggle('good', credit === .5);
   if (hit) drawHit(t, beat);
   inner.setAttribute('transform', `translate(${x} 0)`);
-  inner.setAttribute('opacity', hit ? 0 : Math.min(1,Math.max(0,opacity)));
+  const replaced = hit && (!preview || hit.beat >= beat - 1e-7);
+  inner.setAttribute('opacity', replaced ? 0 : Math.min(1,Math.max(0,opacity)));
   const scale = 1.06 + .10*credit + .14*focus;
   center.setAttribute('transform', `scale(${reduceMotion.matches ? 1.06 : scale})`);
 }
@@ -455,7 +485,7 @@ document.onkeydown = e => {
   if (e.code === 'Escape') { menu(); return; }
   if (!song) return;
   if (e.code === 'KeyP') {
-    setGaugePosition(game.dataset.gaugePosition === 'center' ? 'top' : 'center');
+    setGuideOption('gauge-position',game.dataset.gaugePosition === 'center' ? 'top' : 'center');
     return;
   }
   if (e.target === optionsButton) return;
