@@ -118,24 +118,26 @@
 #options-button:hover, #options-button[aria-expanded="true"] { background:#243a59; border-color:#d4e6ff; }
 #options {
   bottom:calc(1.25cqh + max(30px,5.2cqh) + .5em); z-index:12;
-  width:15.5em; padding:1.05em; border-radius:.7em;
+  width:21.5em; padding:1.05em; border-radius:.7em;
+  max-height:calc(100cqh - 3em); overflow-y:auto; touch-action:pan-y;
   background:#101c2efb; border:1px solid #869cb972; box-shadow:0 .5em 2em #050f2055;
 }
-.playing #options { bottom:36cqh; }
+.playing #options { bottom:clamp(3em,100cqh - 19em,36cqh); }
 #options-close {
   position:absolute; top:.3em; right:.35em; padding:0; width:1.85em; height:1.85em;
   font-size:1.35em; color:#dae4f2; background:transparent; border:0;
 }
 #options fieldset { display:flex; gap:.5em; min-width:0; margin:0; padding:0; border:0; }
-#options legend { padding:0; margin-bottom:1em; font-weight:750; }
+#options legend { padding:0; margin-bottom:.65em; font-weight:750; }
+#options .beat-display { margin-top:1.1em; }
 #options label {
-  flex:1; display:flex; align-items:center; justify-content:center; padding:.73em .3em;
+  flex:1; display:flex; align-items:center; justify-content:center; padding:.65em .3em; white-space:nowrap;
   gap:.45em; border:1px solid #54647d; border-radius:.4em; cursor:pointer;
 }
 #options input { margin:0; accent-color:var(--yellow); width:1em; height:1em; cursor:pointer; }
 #options label:has(:checked) { color:var(--yellow); border-color:var(--yellow); background:#ffcf4012; }
 #options label:has(:focus-visible) { outline:2px solid white; outline-offset:2px; }
-#options p { margin:1.1em 0 0; color:#b9c9df; font-size:.9em; font-weight:500; }
+#options p { margin:.75em 0 0; color:#b9c9df; font-size:.9em; font-weight:500; }
 #options kbd { font:600 1em var(--numbers); color:white; border:1px solid #bcc9df80; padding:.08em .4em; border-radius:.25em; }
 
 #end-practice {
@@ -144,13 +146,19 @@
 }
 #end-practice:hover {background:#314e68}
 
+@container (max-width:720px) {
+  #options { right:1.25cqw; width:min(13.5em,39cqw); font-size:clamp(9.5px,2.9cqw,11px); padding:.7em; }
+  .playing #options { bottom:clamp(.5em,100cqh - 17.5em,36cqh); max-height:calc(100cqh - 1em); }
+  #options .beat-display { flex-direction:column; margin-top:.8em; }
+  #options legend { margin-bottom:.45em; }
+  #options label { padding:.47em .25em; }
+  #end-practice { margin-top:.65em; padding:.48em; }
+  #options p { display:none; }
+}
 @container (max-width:560px) {
   .stage, .scoreboard { top:2%; }
   #fever-gauge { width:42cqw; grid-template-columns:8.8cqw 1fr 5.8cqw; font-size:1.84cqw; }
   [data-beat-mode="double"] #fever-mode { font-size:1.7cqw; }
   #options-button { bottom:.4cqh; min-height:24px; font-size:10px; }
-  #options { width:13.5em; font-size:11px; padding:.8em; }
-  .playing #options { bottom:min(38cqh,100cqh - 120px); }
-  #options p { display:none; }
   .gauge-caption { gap:.5em; }
 }
