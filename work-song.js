@@ -4,7 +4,8 @@ window.WorkSong = (() => {
   // One buffer contains a short wooden tap followed by silence for the rest
   // of the beat. Looping it on the audio thread keeps frame drops inaudible.
   function makeTap(ctx, beat) {
-    const rate = ctx.sampleRate;
+    // All nine practice intervals are whole sample counts at 44.1 kHz.
+    const rate = 44100;
     const buffer = ctx.createBuffer(1, Math.round(rate * beat / 1000), rate);
     const samples = buffer.getChannelData(0);
     for (let i = 0; i < rate * .055; i++) {
@@ -24,25 +25,28 @@ window.WorkSong = (() => {
     volume.connect(ctx.destination);
     // Give all tempos the same initial 375 ms to get ready before the first tap.
     const origin = ctx.currentTime + Math.max(0, 375 - firstBeatMs) / 1000;
-    // The main beat never stops. Keep the same half-beat loop through fever.
-    function loop(offsetMs, output) {
+    const end = origin + durationMs / 1000;
+    let loop = null;
+    function setTempo(intervalMs, anchorMs) {
+      const now = ctx.currentTime;
+      const interval = intervalMs / 1000;
+      // Start at the next scheduled tick, even if the input landed slightly late.
+      const nextTick = (start,period) => start + Math.max(0,Math.ceil((now-start)/period)) * period;
+      const start = nextTick(origin + anchorMs / 1000,interval);
+      if (loop) loop.source.stop(Math.min(start,nextTick(loop.start,loop.interval),end));
+      if (start >= end) return;
       const source = ctx.createBufferSource();
       source.buffer = tap;
       source.loop = true;
-      source.connect(output);
-      source.start(origin + (firstBeatMs + offsetMs) / 1000);
-      source.stop(origin + durationMs / 1000);
-      return source;
+      // Only shorten the silence after the tap, keeping its pitch unchanged.
+      source.loopEnd = interval;
+      source.connect(volume);
+      source.start(start);
+      source.stop(end);
+      loop = {source,start,interval};
     }
-    const extra = ctx.createGain();
-    extra.gain.value = 0;
-    extra.connect(volume);
-    const main = loop(0, volume), halfway = loop(beat / 2, extra);
+    setTempo(beat,firstBeatMs);
     let elapsed = 0, stopped = false;
-
-    function setBeatMode(mode) {
-      extra.gain.value = mode === 'double' || mode === 'fever' ? 1 : 0;
-    }
 
     function elapsedMs() {
       if (stopped) return elapsed;
@@ -60,9 +64,7 @@ window.WorkSong = (() => {
       stopped = true;
       window.removeEventListener('pagehide', stop);
       document.removeEventListener('visibilitychange', resume);
-      main.disconnect();
-      halfway.disconnect();
-      extra.disconnect();
+      loop?.source.disconnect();
       volume.disconnect();
       ctx.close();
     }
@@ -72,7 +74,7 @@ window.WorkSong = (() => {
     window.addEventListener('pagehide', stop);
     document.addEventListener('visibilitychange', resume);
     resume();
-    return {elapsedMs, stop, setBeatMode, setMuted(muted) { volume.gain.value = muted ? 0 : 1; }};
+    return {elapsedMs, stop, setTempo, setMuted(muted) { volume.gain.value = muted ? 0 : 1; }};
   }
 
   return {start:metronome};

@@ -9,7 +9,7 @@
 <link rel="icon" href="assets/workshop/plate-yellow.png">
 <link rel="preload" as="image" href="assets/workshop/drill-blue.png">
 <link rel="preload" as="image" href="assets/workshop/plate-blue.png">
-<link rel="stylesheet" href="hud.css?v=9">
+<link rel="stylesheet" href="hud.css?v=20">
 <style>
 * { box-sizing:border-box; }
 :root { color-scheme:dark; font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif; }
@@ -117,7 +117,7 @@ h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw
 </head>
 <body>
 <main id="game" tabindex="-1" data-gauge-position="center" data-beat-display="all" data-beat-spacing="standard" aria-label="색 맞추기 게임" aria-describedby="controls">
-  <p class="sr-only" id="controls">화면을 눌러 같은 색 판의 나사를 조입니다. 우클릭하거나 드릴을 눌러 색을 바꿉니다. P 키로 박자 가이드를 가운데와 상단으로 옮깁니다. 피버 게이지가 0이면 게임 오버입니다. 게이지가 3분의 2에 도달하면 박자가 두 배로 빨라지고 50% 이하로 떨어지면 원래 속도로 돌아옵니다. 피버 중에는 박자와 관계없이 빠르게 색을 맞추고 조여 게이지를 채우세요.</p>
+  <p class="sr-only" id="controls">화면을 눌러 같은 색 판의 나사를 조입니다. 우클릭하거나 드릴을 눌러 색을 바꿉니다. P 키로 박자 가이드를 가운데와 상단으로 옮깁니다. 기본 게이지가 0%가 되면 게임 오버입니다. 게이지가 50%에 도달하면 설정에 따라 자동으로 또는 좌우 방향키나 마우스 좌우 버튼을 동시에 눌러 1.5배속을 시작합니다. 기본 게이지가 100%가 되면 2배속으로 올라갑니다. 박자를 계속 맞추면 노란 기본 게이지 위에 하늘색 추가 게이지가 차오릅니다. 한 번 실패하면 추가 게이지만 사라집니다. 추가 게이지가 100%가 되면 2배속을 유지한 채 피버가 시작됩니다. 속도가 오르면 4박자 동안 입력을 쉬어도 게이지가 줄지 않습니다. 1.5배속은 25% 이하에서, 일반 2배속은 50% 이하에서 바로 1배속으로 돌아옵니다. 피버 게이지가 0%가 되면 1배속으로 돌아가 기본 게이지 50%로 계속합니다. 피버 중에는 박자와 관계없이 빠르게 색을 맞추고 조여 게이지를 채우세요.</p>
   <div class="shop-wall" aria-hidden="true"></div>
   <h1 class="stage">
     <span id="stage-number"></span><span id="stage-name"></span>
@@ -135,10 +135,14 @@ h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw
   <div id="fever-gauge" role="meter" aria-label="피버 게이지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="33">
     <span class="fever-label">
       <svg viewBox="0 0 16 20" aria-hidden="true"><path fill="currentColor" d="M8 0h7L9.5 7.6H16L3 20l3.5-9H0Z"/></svg>
-      <span id="fever-mode">FEVER</span>
+      <span id="fever-mode">1×</span><span id="extra-percent" hidden></span>
     </span>
-    <span class="fever-track"><span id="fever-fill"></span></span>
+    <span class="fever-track"><span id="fever-fill"></span><span id="extra-fill"></span></span>
     <strong id="fever-percent">33%</strong>
+    <span id="grace-status" hidden>
+      <svg viewBox="0 0 20 22" aria-hidden="true"><path fill="currentColor" d="M10 1 19 4V10Q19 17 10 21 1 17 1 10V4Z"/><path d="m6 11 3 3 5-6" stroke="#10293b" stroke-width="2.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span id="grace-count"></span>
+    </span>
   </div>
   <div id="gauge" role="group" aria-label="박자 가이드">
     <svg class="beat-meter" viewBox="-440 -60 880 120" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round">
@@ -154,20 +158,25 @@ h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw
           <use href="#beat-shape" stroke="#0c1c30" stroke-width="15"/>
           <use href="#beat-shape" stroke="currentColor" stroke-width="8.6"/>
         </g>
-        <path id="bolt-shape" d="M1 -22H18L5 -5H16L-13 22L-6 4H-17Z"/>
-        <g id="fever-bolt">
-          <use href="#bolt-shape" stroke="#ff8f42" stroke-width="13" opacity=".55"/>
-          <use href="#bolt-shape" stroke="#142238" stroke-width="7" fill="currentColor" paint-order="stroke"/>
-          <path d="M2 -19H12L-4 0H-11Z" fill="white" opacity=".65"/>
-        </g>
       </defs>
+      <g id="beat-window">
+        <use href="#beat-band" fill="#0e223c" stroke="#0e223c" opacity=".48"/>
+        <use href="#beat-band" class="window-light" fill="currentColor" stroke="currentColor"/>
+        <use id="beat-entry" href="#beat-shape" x="126" stroke="white" stroke-width="4.5"/>
+        <use id="beat-target" href="#beat-shape" x="94" stroke="white" stroke-width="6"/>
+        <use id="beat-exit" href="#beat-shape" x="62" stroke="white" stroke-width="3" opacity=".65"/>
+      </g>
+      <use href="#beat-window" transform="scale(-1 1)"/>
+      <!-- Scored pulses finish behind the incoming pair, even in single-beat mode. -->
+      <g id="past-hits"></g>
+      <use href="#past-hits" transform="scale(-1 1)"/>
+      <g id="beat-hit" opacity="0">
+        <use id="beat-halo" href="#beat-shape" stroke="currentColor" stroke-width="21" opacity=".35"/>
+        <use id="hit-symbol" href="#chevron"/>
+        <use id="beat-flash" href="#beat-shape" stroke="white" stroke-width="4.5"/>
+      </g>
+      <use href="#beat-hit" transform="scale(-1 1)"/>
       <g id="beat-side">
-        <g id="beat-window">
-          <use href="#beat-band" fill="#0e223c" stroke="#0e223c" opacity=".48"/>
-          <use href="#beat-band" class="window-light" fill="currentColor" stroke="currentColor"/>
-          <use id="beat-entry" href="#beat-shape" x="126" stroke="white" stroke-width="4.5"/>
-          <use id="beat-exit" href="#beat-shape" x="62" stroke="white" stroke-width="3" opacity=".65"/>
-        </g>
         <use id="beat-inner" href="#chevron"/>
         <use id="beat-outer" href="#chevron" display="inline" opacity="0"/>
       </g>
@@ -189,12 +198,6 @@ h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw
           <path d="M11 -14V-2H-1Z" stroke="none" fill="#132238"/>
         </g>
       </g>
-      <g id="beat-hit" opacity="0">
-        <use id="beat-halo" href="#beat-shape" stroke="currentColor" stroke-width="21" opacity=".35"/>
-        <use id="hit-symbol" href="#chevron"/>
-        <use id="beat-flash" href="#beat-shape" stroke="white" stroke-width="4.5"/>
-      </g>
-      <use href="#beat-hit" transform="scale(-1 1)"/>
     </svg>
     <div class="gauge-caption">
       <button id="color-cue" type="button" hidden></button>
@@ -240,7 +243,7 @@ h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw
         <button id="practice-180" type="button" value="180"></button>
         <button id="practice-240" type="button" value="240"></button>
       </div>
-      <p id="beat-tip"><b>조이기</b> 화면 탭<span class="keyboard"> · 스페이스</span>　<b>색 변경</b> 드릴 탭<span class="keyboard"> · ← →</span><br>두 박자 연속 성공부터 충전 · 100% 피버</p>
+      <p id="beat-tip"><b>조이기</b> 화면 탭<span class="keyboard"> · 스페이스</span>　<b>색 변경</b> 드릴 탭<span class="keyboard"> · ← →</span><br>두 박자 연속 성공부터 충전<br>기본 100% <b>2×</b>　추가 100% <b>피버</b></p>
     </div>
   </section>
   <button type="button" id="options-button" aria-controls="options" aria-expanded="false" title="옵션 · P 키로 박자 가이드 위치 전환">
@@ -252,24 +255,34 @@ h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw
   <section id="options" aria-label="옵션" hidden>
     <button type="button" id="options-close" aria-label="옵션 닫기">×</button>
     <fieldset>
-      <legend>박자 가이드 위치</legend>
+      <legend>박자 가이드 위치 <kbd title="플레이 중 위치 전환">P</kbd></legend>
       <label><input type="radio" name="gauge-position" value="center" checked>가운데</label>
       <label><input type="radio" name="gauge-position" value="top">상단</label>
     </fieldset>
-    <p><kbd>P</kbd> 플레이 중 위치 전환</p>
+    <fieldset class="plate-mode">
+      <legend>판 색상</legend>
+      <label><input type="radio" name="plate-mode" value="mixed" checked>기본</label>
+      <label title="판과 드릴을 노란색으로 고정합니다"><input type="radio" name="plate-mode" value="single">단색 모드</label>
+    </fieldset>
     <fieldset class="beat-display">
       <legend>박자 표시</legend>
-      <label><input type="radio" name="beat-display" value="all" checked>미리 다 보이기</label>
-      <label><input type="radio" name="beat-display" value="single">한 박자만 보기</label>
+      <label><input type="radio" name="beat-display" value="all" checked><span>미리 다 보이기</span><span>전체</span></label>
+      <label><input type="radio" name="beat-display" value="single"><span>한 박자만 보기</span><span>한 박자</span></label>
     </fieldset>
     <fieldset>
       <legend>박자 간격</legend>
       <label><input type="radio" name="beat-spacing" value="standard" checked>표준</label>
       <label><input type="radio" name="beat-spacing" value="narrow">좁게</label>
     </fieldset>
+    <fieldset class="boost-trigger">
+      <legend>1.5배속 발동</legend>
+      <label><input type="radio" name="boost-trigger" value="auto" checked>자동</label>
+      <label><input type="radio" name="boost-trigger" value="manual" aria-describedby="boost-help"><span>좌우</span>동시 입력</label>
+    </fieldset>
+    <p id="boost-help">← + → 또는 마우스 양쪽 클릭(조이기 포함)<br>50%에 1.5× · 100%에 2× · 추가 100%에 피버<br>1× 복귀　1.5× 25% · 2× 50% · 피버 0%<br>피버 종료 시 기본 게이지 50%로 복귀</p>
     <button type="button" id="end-practice" hidden>실험 종료</button>
   </section>
 </main>
-<script src="work-song.js"></script>
-<script src="story.js?v=9"></script>
+<script src="work-song.js?v=13"></script>
+<script src="story.js?v=22"></script>
 </body></html>
