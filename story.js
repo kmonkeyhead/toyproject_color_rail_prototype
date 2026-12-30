@@ -1,14 +1,28 @@
 'use strict';
 const durationMs = 180000;
-const makeStage = s => ({...s, pattern:s.pattern.replaceAll(" ",""), beat:60000/s.bpm});
+const platePattern = ['plain','plain','glass','plain','fragile','plain'];
+const plateType = i => platePattern[i % platePattern.length];
+const glassStrength = i => plateType(i) === 'glass' ? 2 : 0;
+// In mixed mode both tools get each type of plate.
+const mixedFasteners = ['bolt','nut','nut','bolt'];
+function fastenerAt(i) {
+  const mode = game.dataset.fastenerMode;
+  return mode === 'mixed' ? mixedFasteners[i % mixedFasteners.length] : mode;
+}
+const makeStage = s => ({mode:'normal', ...s, pattern:s.pattern.replaceAll(" ",""), beat:60000/s.bpm});
+const railPattern = 'YYYY BBBB YYBB YYBB YYYB BBBY YYBB YYBB YBYB YYYY YBBB BYYB BYYB BYYY BBBB Y'.replaceAll(' ','');
+const freeMode = {name:'프리 모드', mode:'free', pattern:railPattern};
+const rhythmMode = {name:'박자 모드', mode:'rhythm', pattern:railPattern};
+const freeGuards = 3;
 // End every tempo with 125 ms left for the last tap and its full bonus window.
 const makePractice = bpm => makeStage({
-  name:'박자 실험', track:'metronome', isPractice:true, bpm, firstBeatMs:60000/bpm - 125,
-  pattern:'YYYY BBBB YYBB YYBB YYYB BBBY YYBB YYBB YBYB YYYY YBBB BYYB BYYB BYYY BBBB Y',
+  name:'노말 모드', track:'metronome', isPractice:true, bpm, firstBeatMs:60000/bpm - 125,
+  pattern:railPattern,
   colorOnBeat:true,
 });
 const $ = id => document.getElementById(id);
 const game = $('game'), gauge = $('gauge');
+const isPlaying = () => game.classList.contains('playing');
 const inner = $('beat-inner'), outer = $('beat-outer'), center = $('beat-center');
 const hitMarker = $('beat-hit'), hitFlash = $('beat-flash');
 const pastHits = $('past-hits');
@@ -28,7 +42,7 @@ const timing = {
   normal:{perfect:90,good:110},
   boost:{perfect:80,good:100}
 };
-const timedFast = () => fever.mode === 'boost' || fever.mode === 'double';
+const timedFast = () => fever?.mode === 'boost' || fever?.mode === 'double';
 const timingWindow = () => timedFast() ? timing.boost : timing.normal;
 // Sweep the moving chevron's exact shape between the two bonus boundaries.
 const entryX = $('beat-entry').x.baseVal.value, exitX = $('beat-exit').x.baseVal.value;
@@ -42,19 +56,29 @@ const guideKeys = {
   'beat-display':'color-rail.beat-display.v2',
   'beat-spacing':'color-rail.beat-spacing',
   'plate-mode':'color-rail.plate-mode',
+  'fastener-mode':'color-rail.fastener-mode',
   'boost-trigger':'color-rail.double-trigger'
 };
 const tiles = [...document.querySelectorAll('.train > .tile')];
 const historyRow = document.querySelector('.history');
 const carrier = document.querySelector('.carrier');
-let stage, selected, count, score, pending, song, frame, motion, messageTimer, fever;
+let stage, selected, count, score, pending, song, frame, motion, messageTimer, fever, rhythm;
+// The belt also moves when a plate breaks. Only tightened parts count as work.
+let plateIndex, mistakes;
 let hit = null;
 const chordWindowMs = 60;
 let pendingPress = null;
+let glassHits = 0, coveredBeat = -1;
 const boostReady = () => fever.mode === 'normal' && game.dataset.boostTrigger === 'manual'
   && fever.value >= rules.boostAt - 1e-7;
 const singleColor = () => game.dataset.plateMode === 'single';
-const color = i => (singleColor() || stage.pattern[i % stage.pattern.length] === 'Y') ? 'yellow' : 'blue';
+function color(i) {
+  return singleColor() || stage.pattern[i % stage.pattern.length] === 'Y' ? 'yellow' : 'blue';
+}
+const isFragile = i => plateType(i) === 'fragile' && !singleColor();
+const glassLeft = () => glassStrength(plateIndex) - glassHits;
+const colorMismatch = () => selected !== color(plateIndex);
+const needsSwitch = () => !glassLeft() && colorMismatch();
 const speeds = {normal:1, boost:1.5, double:2, fever:2};
 const beatRate = () => speeds[fever.mode];
 const beatInterval = () => stage.beat / beatRate();
@@ -90,6 +114,17 @@ function beatCredit(t,beat) {
   const {perfect,good} = timingWindow();
   if (distance <= perfect + 1e-7) return 1;
   return distance <= good + 1e-7 ? .5 : 0;
+}
+// Normal and rhythm use the same inclusive GOOD edge for both input and timeout.
+function beatExpired(t,beat) {
+  return t > beat && !beatCredit(t,beat);
+}
+
+function showBeatWindow(t,beat,credit) {
+  gauge.classList.toggle('bonus',credit === 1);
+  gauge.classList.toggle('good',credit === .5);
+  const focus = Math.max(0,1 - Math.abs(t-beat) / timingWindow().perfect);
+  return reduceMotion.matches ? 1.06 : 1.06 + .10*credit + .14*focus;
 }
 // At 360 and 480 BPM the windows overlap. Hand off at the midpoint so only
 // the nearest beat owns an input and an earlier miss cannot be skipped.
@@ -201,8 +236,10 @@ function advanceFever(t) {
   fever.time = t;
   while (fever.value > 0) {
     const beat = nextUnjudgedBeat();
-    if (t - beat <= timingWindow().good + 1e-7 && nearestBeat(t) <= beat + 1e-7) break;
+    if (!beatExpired(t,beat) && nearestBeat(t) <= beat + 1e-7) break;
     fever.judgedThrough = beat;
+    // A well-timed strike on glass covers the beat without scoring the part.
+    if (Math.abs(beat - coveredBeat) < 1e-7) continue;
     fever.streak = 0;
     if (timedFast() && beat <= fever.graceThrough + 1e-7) continue;
     if (loseCharge(rules.missedBeatLoss)) message('박자 놓침 · 추가 게이지 소멸');
@@ -261,31 +298,42 @@ function setGuideOption(name, value, save = true) {
   if (name === 'beat-display') {
     outer.setAttribute('display',choice.value === 'all' ? 'inline' : 'none');
   }
+  if (name === 'fastener-mode' && stage) render();
   if (name === 'plate-mode') {
     $('swatch').title = singleColor() ? '조이기' : '드릴 색 변경';
     if (stage) {
-      selected = color(count);
+      if (singleColor()) selected = 'yellow';
+      else if (needsSwitch()) selected = color(plateIndex);
       pending = false;
       clearHit();
       message('');
       render();
     }
   }
-  if (name === 'boost-trigger' && song && syncClock(song.elapsedMs())) {
+  if (name === 'boost-trigger' && song && fever && syncClock(song.elapsedMs())) {
     changeFever(0);
     drawFever();
   }
-  if (song && name !== 'gauge-position') drawBeat(fever.time);
+  if (song && fever && name !== 'gauge-position') drawBeat(fever.time);
   if (save) {
     try { localStorage.setItem(guideKeys[name], choice.value); } catch { /* Storage can be blocked on file://. */ }
   }
 }
 
+function pauseRhythm() {
+  rhythm?.setPaused(!options.hidden || document.hidden);
+}
+document.addEventListener('visibilitychange',pauseRhythm);
+
 function showOptions(open) {
   cancelPress();
   options.hidden = !open;
+  pauseRhythm();
+  if (open) options.scrollTop = 0;
   optionsButton.setAttribute('aria-expanded', String(open));
-  const focus = open ? options.querySelector(':checked') : song ? game : $('go').hidden ? $('practice') : $('go');
+  const mode = game.dataset.mode;
+  const focus = open ? options.querySelector(mode === 'free' ? '.plate-mode :checked' : ':checked')
+    : isPlaying() ? game : !$('go').hidden ? $('go') : $(mode === 'normal' ? 'practice' : 'start-' + mode);
   focus.focus({preventScroll:true});
 }
 
@@ -327,7 +375,9 @@ function pulseBeat(t, beat, good) {
   finishHit(confirmed);
   hit = {start:t, confirmed, beat, good, inFever:fever.mode === 'fever', x:beatX(cuePhase(t,beat),guideScale(t)),
     marker:hitMarker, flash:hitFlash};
-  hitMarker.style.color = 'var(--' + selected + ')';
+  // A pulse can outlive the glass or the whole plate. Keep its original symbol and color.
+  hitMarker.style.color = 'var(--' + color(plateIndex) + ')';
+  $('hit-symbol').setAttribute('href',inner.getAttribute('href'));
   $('beat-halo').setAttribute('opacity',good ? .16 : .35);
   // A delayed mouse press may resolve after the next cue is already visible.
   drawBeat(confirmed);
@@ -414,49 +464,126 @@ function drawBeat(t) {
   const credit = active ? 0 : beatCredit(t,beat);
   const spacing = guideScale(t);
   const x = beatX(d,spacing);
-  const focus = Math.max(0, 1 - Math.abs(t-beat) / timingWindow().perfect);
   const limit = cueLimit() * beatRate();
   const gap = stage.beat - 2 * limit;
   const opacity = preview ? drawPreview(d,active,spacing,limit)
     : active ? (.5 - Math.abs(d) / stage.beat) * 8
     : gap <= 1e-7 ? 1 : (d + stage.beat - limit) / Math.min(80,gap);
-  gauge.classList.toggle('bonus', credit === 1);
-  gauge.classList.toggle('good', credit === .5);
+  const scale = showBeatWindow(t,beat,credit);
   drawFeedback(t,beat);
   inner.setAttribute('transform', `translate(${x} 0)`);
   const replaced = hit && hit.beat >= beat - 1e-7;
   inner.setAttribute('opacity', replaced ? 0 : Math.min(1,Math.max(0,opacity)));
-  const scale = 1.06 + .10*credit + .14*focus;
-  center.setAttribute('transform', `scale(${reduceMotion.matches ? 1.06 : scale})`);
+  center.setAttribute('transform', `scale(${scale})`);
+}
+
+function setPlate(tile, colorName) {
+  tile.dataset.color = colorName;
+  if (tile.querySelector('.plate-base')) return;
+  const base = document.createElement('span');
+  base.className = 'plate-base';
+  tile.prepend(base);
+}
+
+function makeFastener(kind) {
+  return $(kind + '-part').content.firstElementChild.cloneNode(true);
+}
+
+function fitFastener(tile,kind) {
+  if (tile.dataset.fastener === kind) return;
+  tile.dataset.fastener = kind;
+  tile.querySelector('.fastener')?.remove();
+  tile.append(makeFastener(kind));
+}
+
+function renderPlates() {
+  game.dataset.fastener = fastenerAt(plateIndex);
+  tiles.forEach((tile,i) => {
+    const index = plateIndex + i;
+    const remaining = i === 0 ? glassLeft() : glassStrength(index);
+    const fragile = isFragile(index);
+    const name = color(index);
+    setPlate(tile,name);
+    fitFastener(tile,fastenerAt(index));
+    tile.classList.toggle('fragile',fragile);
+    tile.classList.toggle('glass',remaining > 0);
+    const plate = (name === 'blue' ? '파란 판' : '노란 판') + (tile.dataset.fastener === 'nut' ? ' · 너트' : ' · 볼트');
+    tile.setAttribute('aria-label',remaining ? plate + ' · 유리막을 아무 색으로 ' + remaining + '번 치기'
+      : fragile ? plate + ' · 취약판 · 색을 틀리면 파괴' : plate);
+  });
+  const remaining = glassLeft();
+  const symbol = remaining ? '#glass-chevron' : '#chevron';
+  inner.setAttribute('href',symbol);
+  outer.setAttribute('href',symbol);
+  gauge.classList.toggle('has-glass',remaining > 0);
+  $('glass-count').textContent = remaining || '';
+  $('target').classList.toggle('cracked',remaining > 0 && glassHits > 0);
+}
+
+// Simulate the next inputs without touching the rail or the player's drill.
+function previewActions(length) {
+  let index = plateIndex, drill = selected, remaining = glassLeft();
+  const actions = [];
+  while (actions.length < length) {
+    const target = color(index);
+    if (remaining) {
+      actions.push({action:'glass',color:drill,remaining});
+      remaining--;
+    } else if (drill !== target) {
+      actions.push({action:'switch',color:target});
+      drill = target;
+    } else {
+      actions.push({action:fastenerAt(index),color:target});
+      remaining = glassStrength(++index);
+    }
+  }
+  return actions;
+}
+
+function drawGuards() {
+  const guard = $('free-guard');
+  const left = Math.max(0,freeGuards - mistakes);
+  if (guard.dataset.left === String(left)) return;
+  guard.dataset.left = left;
+  $('guard-count').textContent = left ? '방패 ' + left + '개 남음' : '다음 실수 시 종료';
+  guard.querySelectorAll('use').forEach((shield,i) => shield.classList.toggle('spent',i >= left));
 }
 
 function render() {
-  const target = color(count), change = selected !== target;
+  const target = color(plateIndex), change = needsSwitch();
   game.dataset.choice = selected;
   game.dataset.targetColor = target;
-  $('target').setAttribute('aria-label', target === 'blue' ? '파란 판' : '노란 판');
   gauge.classList.toggle('needs-switch', change);
-  $('color-cue').hidden = !change;
-  $('color-cue').textContent = target === 'blue' ? '파랑으로 변경' : '노랑으로 변경';
-  $('selected-name').textContent = selected === 'blue' ? '파랑' : '노랑';
-  $('stage-progress').textContent = stage.isPractice
-    ? '작업 ' + count + '장 · 가산점 +' + (score - count)
-    : count + ' / ' + stage.goal + '장';
+  $('selected-name').textContent = (selected === 'blue' ? '파랑' : '노랑') +
+    (fastenerAt(plateIndex) === 'nut' ? ' 드릴 · 육각 소켓' : ' 드릴 · 십자 비트');
+  if (stage.mode === 'rhythm') {
+    $('stage-progress').textContent = '작업 ' + count + '장';
+    $('restart-count').textContent = '재시작 ' + mistakes + '회';
+  } else if (stage.mode === 'free') {
+    drawGuards();
+    $('stage-progress').textContent = '작업 ' + count + '장 · 파괴 ' + (plateIndex-count) + '장';
+  } else {
+    $('stage-progress').textContent = stage.isPractice
+      ? '작업 ' + count + '장 · 가산점 +' + (score - count)
+      : count + ' / ' + stage.goal + '장';
+  }
   $('score').textContent = String(score).padStart(2,'0');
-  tiles.forEach((tile,i) => tile.dataset.color = color(count+i));
+  renderPlates();
 }
 
 function panel(title, button = '', action = null, stats = '') {
+  cancelPress();
   cancelAnimationFrame(frame);
   clearHit();
   song?.stop();
   song = null;
+  rhythm = null;
   game.classList.remove('playing');
   $('title').textContent = title;
   $('stats').hidden = !stats;
   $('stats').textContent = stats;
-  $('practice-modes').hidden = !!stats;
-  $('back-to-menu').hidden = fever.value > 0;
+  $('mode-setup').hidden = !!stats;
+  $('back-to-menu').hidden = action !== retry;
   $('end-practice').hidden = true;
   $('go').textContent = button;
   $('go').onclick = action;
@@ -465,20 +592,40 @@ function panel(title, button = '', action = null, stats = '') {
   showOptions(false);
 }
 
+function selectMode(mode) {
+  game.dataset.mode = mode;
+  game.setAttribute('aria-describedby',mode === 'normal' ? 'controls' : mode + '-controls');
+  for (const button of $('mode-select').children) {
+    const selected = button.id === 'mode-' + mode;
+    button.setAttribute('aria-pressed',selected);
+    $(button.getAttribute('aria-controls')).hidden = !selected;
+  }
+  optionsButton.title = mode === 'free' ? '옵션' : '옵션 · P 키로 박자 가이드 위치 전환';
+}
+$('mode-normal').onclick = () => selectMode('normal');
+$('mode-free').onclick = () => selectMode('free');
+$('mode-rhythm').onclick = () => selectMode('rhythm');
+$('start-free').onclick = () => start(freeMode);
+$('start-rhythm').onclick = () => start(rhythmMode);
+
 function menu() {
-  reset(makePractice(120));
+  const mode = game.dataset.mode;
+  reset(mode === 'rhythm' ? rhythmMode : mode === 'free' ? freeMode : makePractice(120));
   panel('COLOR RAIL');
 }
 $('back-to-menu').onclick = menu;
 
 function stats() {
+  const lost = plateIndex - count;
+  if (stage.mode === 'free') return '작업 ' + count + '장　파괴 ' + lost + '장　실수 ' + mistakes + '회';
+  if (stage.mode === 'rhythm') return '패턴 성공 ' + score + '회　작업 ' + count + '장　재시작 ' + mistakes + '회';
   return stage.isPractice
-    ? '작업 ' + count + '장　가산점 +' + (score - count) + '　점수 ' + score
+    ? '작업 ' + count + '장' + (lost ? '　파괴 ' + lost + '장' : '') + '　가산점 +' + (score - count) + '　점수 ' + score
     : '완료 ' + count + ' / ' + stage.goal + '　점수 ' + score;
 }
 
 function finishPractice() {
-  panel('실험 종료','메인 메뉴',menu,stats());
+  panel(stage.name + ' 종료','메인 메뉴',menu,stats());
 }
 
 for (const button of $('practice-modes').querySelectorAll('button')) {
@@ -487,49 +634,79 @@ for (const button of $('practice-modes').querySelectorAll('button')) {
   button.onclick = () => start(mode);
 }
 $('end-practice').onclick = () => {
-  if (song && syncClock(song.elapsedMs())) finishPractice();
+  if (isPlaying() && (!fever || syncClock(song.elapsedMs()))) finishPractice();
 };
 
 function reset(next) {
+  cancelPress();
+  glassHits = 0;
+  coveredBeat = -1;
+  for (const a of $('glass-shards').getAnimations({subtree:true})) a.cancel();
+  $('plate-shards').replaceChildren();
   motion?.cancel();
   historyRow.replaceChildren();
-  game.classList.remove('driving','miss','charging','soft-hit');
+  game.classList.remove('driving','tightening','miss','charging','soft-hit');
   stage = next;
-  fever = {value:100/3, extra:null, mode:'normal', modeStart:0, beatOrigin:stage.firstBeatMs, time:0, graceThrough:0, judgedThrough:-1, streak:0};
+  selectMode(stage.mode);
+  fever = stage.mode === 'normal'
+    ? {value:100/3, extra:null, mode:'normal', modeStart:0, beatOrigin:stage.firstBeatMs, time:0, graceThrough:0, judgedThrough:-1, streak:0}
+    : null;
   clearHit();
-  count = score = 0;
+  plateIndex = count = score = mistakes = 0;
   pending = false;
   selected = 'yellow';
-  $('stage-number').textContent = stage.isPractice ? stage.name : String(stage.number).padStart(2,'0');
-  $('stage-name').textContent = stage.isPractice ? stage.bpm + ' BPM' : stage.name;
+  $('stage-number').textContent = !fever || stage.isPractice ? stage.name : String(stage.number).padStart(2,'0');
+  $('stage-name').textContent = !fever ? '' : stage.isPractice ? stage.bpm + ' BPM' : stage.name;
+  game.querySelector('.score-label').textContent = stage.mode === 'rhythm' ? '패턴 성공' : '점수';
+  delete gauge.dataset.rhythmState;
   message('');
-  drawFever();
+  if (!fever) {
+    game.dataset.beatMode = stage.mode;
+    gauge.classList.remove('bonus','good');
+    gauge.setAttribute('aria-label',stage.mode === 'rhythm' ? '입력 순서 · 탁 탁 탁탁탁' : '작업 표시');
+    center.setAttribute('transform','scale(1.3)');
+  } else drawFever();
   render();
 }
 
 function start(next) {
   if (!options.hidden) showOptions(false);
   reset(next);
-  $('end-practice').hidden = !stage.isPractice;
+  $('end-practice').hidden = !stage.isPractice && !!fever;
   $('panel').hidden = true;
   game.classList.add('playing');
   game.focus();
+  if (stage.mode === 'free') return;
   function audioError() {
     panel('재생 오류','메인 메뉴',menu,'박자 소리를 재생할 수 없습니다. 브라우저의 소리 설정을 확인하세요.');
   }
   try {
-    song = WorkSong.start({track:stage.track, durationMs, beat:stage.beat, firstBeatMs:stage.firstBeatMs, onError:audioError});
+    if (stage.mode === 'rhythm') {
+      song = WorkSong.start({...rhythmTrack,onError:audioError});
+      rhythm = new RhythmPattern(song,previewActions,reason => {
+        mistakes++;
+        $('restart-count').textContent = '재시작 ' + mistakes + '회';
+        if (reason) message(reason);
+      });
+      pauseRhythm();
+    } else {
+      song = WorkSong.start({track:stage.track, durationMs, beat:stage.beat, firstBeatMs:stage.firstBeatMs, onError:audioError});
+    }
   } catch (error) {
-    if (!stage.isPractice) throw error;
+    if (!stage.isPractice && stage.mode !== 'rhythm') throw error;
     return audioError();
   }
   tick();
 }
 
+function retry() {
+  start(stage);
+}
+
 function gameOver() {
-  if (fever.value > 0) return false;
-  drawFever();
-  panel('게임 오버','다시 도전',() => start(stage),stats());
+  if (fever ? fever.value > 0 : mistakes <= freeGuards) return false;
+  if (fever) drawFever();
+  panel('게임 오버','다시 도전',retry,stats());
   return true;
 }
 
@@ -550,6 +727,11 @@ function syncClock(t) {
 
 function tick() {
   const t = song.elapsedMs();
+  if (rhythm) {
+    rhythm.update(t);
+    frame = requestAnimationFrame(tick);
+    return;
+  }
   // Keep animating, but don't expire a beat while a possible chord is pending.
   if (!syncClock(pendingPress?.time ?? t)) return;
   const sec = Math.ceil((durationMs-t)/1000);
@@ -559,38 +741,179 @@ function tick() {
   frame = requestAnimationFrame(tick);
 }
 
-function message(text) {
+function message(text, destroyed = false) {
   clearTimeout(messageTimer);
+  $('gauge-feedback').classList.toggle('destroyed',destroyed);
   $('gauge-feedback').textContent = text;
-  messageTimer = setTimeout(() => $('gauge-feedback').textContent = '',420);
+  if (text) messageTimer = setTimeout(() => $('gauge-feedback').textContent = '',420);
 }
 
-function advance() {
+function advance(destroyed = false) {
   const pitch = tiles[1].getBoundingClientRect().left - tiles[0].getBoundingClientRect().left;
-  const offset = pitch + Math.max(0,carrier.getBoundingClientRect().left-game.getBoundingClientRect().left);
+  // Only the last unfinished step can still be visible at the drill on a rapid repeat.
+  const shift = Math.min(pitch,Math.max(0,carrier.getBoundingClientRect().left-game.getBoundingClientRect().left));
+  const offset = pitch + shift;
   motion?.cancel();
   const tile = document.createElement('div');
   tile.className = 'tile';
-  tile.dataset.color = selected;
+  // Only the tool uses stepped poses. Reserve a separate smooth belt slide
+  // after contact and shorten it only when the next beat is too close.
+  const beatBudget = fever ? beatInterval() * .87 : Infinity;
+  const driveMs = Math.min(beatBudget,160);
+  const turnMs = driveMs * .46;
+  const duration = destroyed ? 140 : Math.min(turnMs + 140,beatBudget);
+  if (destroyed) {
+    // Leave a gap so the plates already on the belt keep their spacing.
+    tile.setAttribute('aria-hidden','true');
+    shatterPlate(shift);
+  } else {
+    setPlate(tile,color(plateIndex));
+    fitFastener(tile,fastenerAt(plateIndex));
+    game.style.setProperty('--engaged-socket',tile.dataset.fastener === 'nut' ? 1 : 0);
+    tile.style.setProperty('--turn-ms',turnMs + 'ms');
+    game.style.setProperty('--drive-ms',driveMs + 'ms');
+    game.classList.add('tightening');
+    count++;
+  }
   historyRow.append(tile);
   while (historyRow.childElementCount > 7 + Math.ceil(offset/pitch)) historyRow.firstChild.remove();
+  glassHits = 0;
+  coveredBeat = -1;
+  plateIndex++;
+  // The plate's switch bonus is available before or after breaking the glass, once.
+  pending = colorMismatch();
   if (reduceMotion.matches) return;
   carrier.style.setProperty('--tread-overhang',Math.ceil(offset/pitch)*pitch+'px');
-  motion = carrier.animate([{transform:'translateX('+offset+'px)'},{transform:'translateX(0)'}],
-    {duration:140,easing:'ease-out'});
+  // The outgoing plate is already in history. Hold it under the drill while the
+  // fastener turns. An early repeat first takes up any unfinished belt travel.
+  const frames = [{transform:'translateX('+offset+'px)',easing:'ease-out'}];
+  if (!destroyed) {
+    const centered = 'translateX('+pitch+'px)';
+    const release = turnMs / duration;
+    frames.push({transform:centered,offset:release/4},{transform:centered,offset:release,easing:'ease-in-out'});
+  }
+  frames.push({transform:'translateX(0)'});
+  motion = carrier.animate(frames,{duration});
+}
+
+// Launch fragments from the center, then let them fall back onto the belt.
+function launchShard(shard,vx,vy,spin,duration,gravity = 95) {
+  const frames = Array.from({length:9},(_,j) => {
+    const t = j/8;
+    return {
+      transform:'translate(' + vx*t + 'px,' + (vy*t + gravity*t*t) + 'px) rotate(' + spin*t + 'deg) scale(' + (1-.55*t) + ')',
+      opacity:Math.min(1,(1-t)*2)
+    };
+  });
+  return shard.animate(frames,{duration});
+}
+
+function shatterGlass() {
+  if (reduceMotion.matches) return;
+  Array.from($('glass-shards').children).forEach((shard,i) => {
+    const {x,y,width,height} = shard.getBBox();
+    const vx = (x + width/2 - 56) * 2.2;
+    const vy = (y + height/2 - 48) * 1.7 - 65;
+    const spin = (i % 2 ? 1 : -1) * (95 + i*9);
+    launchShard(shard,vx,vy,spin,240 + i%4*18);
+  });
+}
+
+function shatterPlate(shift) {
+  if (reduceMotion.matches) return;
+  const pieces = $('plate-shards');
+  const scale = pieces.offsetWidth / 112;
+  pieces.style.marginLeft = shift + 'px';
+  // Split only the plate. The loose bolt or nut leaves as a single piece.
+  const parts = [
+    ['0 0,22% 0,29% 21%,23% 24%,37% 40%,36% 54%,22% 62%,24% 53%,0 79%',-135,-106,-94],
+    ['22% 0,75% 0,71% 17%,77% 21%,63% 38%,51% 30%,37% 40%,23% 24%,29% 21%',-36,-156,72],
+    ['75% 0,100% 0,100% 79%,78% 57%,73% 61%,64% 54%,63% 38%,77% 21%,71% 17%',109,-125,105],
+    ['0 79%,24% 53%,22% 62%,36% 54%,46% 68%,31% 100%,0 100%',-120,-12,114],
+    ['31% 100%,46% 68%,56% 68%,69% 100%',-48,16,-72],
+    ['69% 100%,56% 68%,64% 54%,73% 61%,78% 57%,100% 79%,100% 100%',85,-34,-86],
+    ['37% 40%,51% 30%,63% 38%,64% 54%,56% 68%,46% 68%,36% 54%',-63,-80,172]
+  ];
+  for (const [clip,vx,vy,spin] of parts) {
+    const shard = document.createElement('div');
+    shard.className = 'tile fragile';
+    setPlate(shard,color(plateIndex));
+    shard.style.clipPath = 'polygon(' + clip + ')';
+    pieces.append(shard);
+    launchShard(shard,vx*scale,vy*scale,spin,330,150*scale).onfinish = () => shard.remove();
+  }
+  const part = makeFastener(fastenerAt(plateIndex));
+  pieces.append(part);
+  launchShard(part,-84*scale,-135*scale,215,330,170*scale).onfinish = () => part.remove();
+}
+
+function strikeGlass(t,mouseChord) {
+  game.classList.add('driving');
+  if (fever) {
+    if (mouseChord && boostReady()) changeFever(0,true);
+    const beat = nearestBeat(t);
+    const credit = beatCredit(t,beat);
+    if (credit) coveredBeat = beat;
+    if (credit || fever.mode === 'fever') pulseBeat(t,beat,credit === .5);
+  }
+  glassHits++;
+  message('');
+  if (!glassLeft()) shatterGlass();
+}
+
+function wrongColor(change,cleared = false) {
+  const destroyed = isFragile(plateIndex);
+  if (destroyed) {
+    if (!change) game.classList.add('driving');
+    advance(true);
+  } else game.classList.add('miss');
+  const reason = change ? '색 변경 실패' : '색 불일치';
+  const result = destroyed ? (cleared ? '취약판 파괴' : reason + ' · 취약판 파괴') : reason;
+  message(result + (cleared ? ' · 추가 게이지 소멸' : ''),destroyed);
 }
 
 function input(change, t = song?.elapsedMs(), mouseChord = false) {
-  if (!song || (change && singleColor())) return;
-  if (!syncClock(t)) return;
+  if (!isPlaying() || (change && singleColor())) return;
+  if (fever && !syncClock(t)) return;
+  const rhythmCredit = rhythm?.judgePress(t);
+  if (rhythm && !rhythmCredit) return;
+  if (change) selected = selected === 'yellow' ? 'blue' : 'yellow';
+  game.classList.remove('driving','tightening','miss','charging','soft-hit');
+  void game.offsetWidth;
+  if (fever) {
+    if (!change && glassLeft()) strikeGlass(t,mouseChord);
+    else timedAction(change,t,mouseChord);
+  } else if (needsSwitch()) {
+    wrongColor(change);
+    if (rhythm) rhythm.fail(t);
+    else mistakes++;
+  } else {
+    message('');
+    if (change) pending = false;
+    else if (glassLeft()) strikeGlass(t,false);
+    else {
+      advance();
+      game.classList.add('driving');
+    }
+    if (rhythm) {
+      if (rhythmCredit === .5) {
+        game.classList.add('soft-hit');
+        message('GOOD');
+      }
+      if (rhythm.hit(t)) score++;
+    } else score = count;
+  }
+  render();
+  if (!rhythm && !gameOver() && fever) drawFever();
+}
+
+function timedAction(change,t,mouseChord) {
   const active = fever.mode === 'fever';
   const beat = nearestBeat(t);
   const credit = active ? 0 : beatCredit(t,beat);
   const good = credit === .5;
-  game.classList.remove('driving','miss','charging','soft-hit');
-  void game.offsetWidth;
-  if (change) selected = selected === 'yellow' ? 'blue' : 'yellow';
-  const correct = selected === color(count);
+  // While covered, either drill color is valid. Switches still use normal beat timing.
+  const correct = !needsSwitch();
   if (!correct || !credit) fever.streak = 0;
   // Judge the drive at the displayed tempo. An off-beat penalty must not
   // consume a ready boost before the same click can activate it.
@@ -598,12 +921,11 @@ function input(change, t = song?.elapsedMs(), mouseChord = false) {
   if (correct && (active || credit)) pulseBeat(t, beat, good);
   if (mouseChord && boostReady()) changeFever(0,true);
   if (!correct) {
-    game.classList.add('miss');
     finishHit(song.elapsedMs());
     const cleared = loseCharge(active ? rules.feverMissLoss : rules.missLoss);
     // Do not charge a second miss for the same protected beat when its window closes.
     if (cleared && credit) fever.judgedThrough = Math.max(fever.judgedThrough,beat);
-    message((change ? '색 변경 실패' : '색 불일치') + (cleared ? ' · 추가 게이지 소멸' : ''));
+    wrongColor(change,cleared);
   } else {
     if (good) game.classList.add('soft-hit');
     let offBeat = '';
@@ -631,8 +953,6 @@ function input(change, t = song?.elapsedMs(), mouseChord = false) {
       else message('색 변경 · 엇박' + offBeat);
     } else {
       advance();
-      count++;
-      pending = selected !== color(count);
       score += active ? 2 : 1 + credit;
       if (active) message('피버 +2점');
       else if (credit) message((good ? 'GOOD +1.5점' : '박자 성공 +2점') + feedback);
@@ -640,9 +960,6 @@ function input(change, t = song?.elapsedMs(), mouseChord = false) {
       game.classList.add('driving');
     }
   }
-  if (gameOver()) return;
-  drawFever();
-  render();
 }
 
 // A single action keeps its original press time and target while we wait for a chord.
@@ -658,6 +975,7 @@ function commitPress() {
   input(change,time);
 }
 function pressControl(device, button, change) {
+  if (!fever) return input(change);
   if (pendingPress && pendingPress.device !== device) commitPress();
   if (!song) return;
   if (!pendingPress) {
@@ -682,6 +1000,7 @@ function pressControl(device, button, change) {
   drawBeat(fever.time);
 }
 window.addEventListener('blur',cancelPress);
+document.addEventListener('visibilitychange',() => { if (document.hidden) cancelPress(); });
 document.onkeyup = e => {
   if (pendingPress?.device === 'keyboard' && pendingPress.button === e.code) commitPress();
 };
@@ -693,9 +1012,9 @@ function pressPlayfield(e) {
     showOptions(false);
     return;
   }
-  if (!song || ![0,2].includes(e.button)) return;
+  if (!isPlaying() || ![0,2].includes(e.button)) return;
   e.preventDefault();
-  const change = e.button === 2 || (!singleColor() && !!e.target.closest('#swatch,#color-cue'));
+  const change = e.button === 2 || (!singleColor() && !!e.target.closest('#swatch'));
   if (e.type === 'mousedown') {
     pressControl('mouse',e.button,change);
   } else {
@@ -719,8 +1038,8 @@ document.onkeydown = e => {
     return;
   }
   if (e.code === 'Escape') { menu(); return; }
-  if (!song) return;
-  if (e.code === 'KeyP') {
+  if (!isPlaying()) return;
+  if ((fever || rhythm) && e.code === 'KeyP') {
     setGuideOption('gauge-position',game.dataset.gaugePosition === 'center' ? 'top' : 'center');
     return;
   }

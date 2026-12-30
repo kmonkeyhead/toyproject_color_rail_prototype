@@ -1,0 +1,88 @@
+/* Plate silhouette and paint are independent of the mounted hardware. */
+.plate-base {
+  --face:#edc637; --edge:#ffe57b; --side:#997123;
+  position:absolute; inset:1% 1.1% 1.5%; border-radius:10% / 12%;
+  background:linear-gradient(90deg,#0003,transparent 7% 93%,#0003),var(--side);
+  box-shadow:0 0 0 .13cqw #182029,inset 0 -.13cqw .08cqw #281c1538;
+}
+[data-color="blue"] > .plate-base {
+  --face:#3094cb; --edge:#67c5f3; --side:#21517e;
+}
+[data-plate-mode="single"] .history .plate-base {
+  --face:#edc637; --edge:#ffe57b; --side:#997123;
+}
+.plate-base::before {
+  content:""; position:absolute; inset:0 0 9%; border-radius:inherit;
+  background:linear-gradient(135deg,#fff1,transparent 45%,#18233810 85%,#fff1 85%),var(--face);
+  box-shadow:inset 0 0 0 .22cqw var(--edge),inset .14cqw .17cqw .24cqw #fff9,
+    inset -.14cqw -.22cqw .22cqw #36343455,0 .12cqw .09cqw #14233533;
+}
+.fragile > .plate-base::after {
+  content:""; position:absolute; inset:-1% -1.1% -1.5%; z-index:1;
+  background:url("assets/workshop/fragile.svg") center/100% 100% no-repeat;
+}
+
+/* Swappable hardware. Both pieces use the same mounting point. */
+.fastener {
+  position:absolute; pointer-events:none; left:34.6%; top:33%; width:30.36%; height:33.33%;
+  border-radius:50%; background:linear-gradient(#111a23,#45505a 73%,#1e2832 90%);
+}
+.bolt-head {
+  position:absolute; inset:3.125% 5.88%; border-radius:50%;
+  transform:translateY(-7%) scale(1,.88);
+  background:
+    radial-gradient(ellipse 17% 8% at 28% 15%,#fff 5%,transparent 98%),
+    linear-gradient(145deg,#f7fafc,#bfc9d0 33%,#97a1aa 76%,#d6dee2);
+  box-shadow:inset 0 -.17cqw .08cqw #526171, inset .08cqw .09cqw .08cqw #fff8;
+}
+.bolt-slot {
+  position:absolute; inset:0;
+  background:radial-gradient(circle at 50% 9%,#fff 0 4%,transparent 6%);
+}
+.bolt-slot::before,.bolt-slot::after {
+  content:""; position:absolute; inset:42% 22%; border-radius:.09cqw; background:#25303a;
+}
+.bolt-slot::after { transform:rotate(90deg); }
+.history .bolt-head { transform:translateY(4%) scale(.93,.8); }
+.history .bolt-slot { transform:rotate(45deg); }
+
+/* The nut turns around a fixed stud. Its steel shoulder sinks onto the washer. */
+.nut {
+  left:32.14%; top:31.25%; width:35.72%; height:38.54%;
+  background:radial-gradient(ellipse closest-side,#28394a 62%,#778994 75%,#313b45 87%,#182433 92%,transparent 98%);
+}
+.nut-head {
+  position:absolute; inset:-13.5% -8%; transform:translateY(-10%) scaleY(.86);
+  filter:drop-shadow(0 .21cqw #6a7e8c) drop-shadow(0 .18cqw #15222e);
+}
+.nut-turn { position:absolute; inset:0; background:url("assets/workshop/nut.svg") center/contain no-repeat; }
+.stud {
+  position:absolute; left:31%; top:26%; width:38%; height:33%; border-radius:50%;
+  background:linear-gradient(150deg,#d1e4ec,#60778c 72%);
+  box-shadow:inset 0 .13cqw #e3f4fc,0 .14cqw #273643,0 .24cqw #8899a8,0 .34cqw #1a2330;
+  transform:translateY(12%) scale(.78); opacity:.48;
+}
+.history .nut-head { transform:translateY(-1%) scale(.97,.83); }
+.history .nut-turn { transform:rotate(30deg); }
+.history .stud { transform:translateY(0) scale(1); opacity:1; }
+
+/* Three poses: contact, turn, seated. The seated pose is also the static fallback. */
+@media (prefers-reduced-motion:no-preference) {
+  .history .tile[data-color] {
+    animation:hold-plate var(--turn-ms) step-end;
+  }
+  .history .bolt-slot, .history .nut-turn { animation:turn-part var(--turn-ms) step-end; }
+  .history .bolt-head { animation:raise-bolt var(--turn-ms) step-end; }
+  .history .nut-head { animation:raise-nut var(--turn-ms) step-end; }
+  .history .stud { animation:hide-stud var(--turn-ms) step-end; }
+}
+@keyframes hold-plate {
+  from { filter:brightness(1.06) drop-shadow(0 .2cqw .32cqw #0e1128aa); }
+}
+@keyframes turn-part {
+  from { transform:rotate(0); }
+  50% { transform:rotate(18deg); }
+}
+@keyframes raise-bolt { from { transform:translateY(-7%) scale(1,.88); } }
+@keyframes raise-nut { from { transform:translateY(-10%) scaleY(.86); } }
+@keyframes hide-stud { from { transform:translateY(12%) scale(.78); opacity:.48; } }

@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#232526">
-<title>Color Rail · 박자 실험</title>
-<meta name="description" content="120·180·240 BPM 중 속도를 고르고, 박자에 맞춰 드릴 색을 바꾸고 나사를 조여 보세요.">
-<link rel="icon" href="assets/workshop/plate-yellow.png">
+<title>Color Rail</title>
+<meta name="description" content="노말, 프리, 박자 모드에서 드릴 색을 바꾸고 볼트와 너트를 조여 보세요.">
+<link rel="icon" href="assets/workshop/nut.svg">
 <link rel="preload" as="image" href="assets/workshop/drill-blue.png">
-<link rel="preload" as="image" href="assets/workshop/plate-blue.png">
-<link rel="stylesheet" href="hud.css?v=20">
+<link rel="preload" as="image" href="assets/workshop/nut.svg">
+<link rel="stylesheet" href="parts.css?v=2">
+<link rel="stylesheet" href="hud.css?v=38">
 <style>
 * { box-sizing:border-box; }
 :root { color-scheme:dark; font-family:"Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif; }
@@ -34,13 +35,16 @@ button:focus-visible { outline:3px solid white; outline-offset:3px; }
 .operator > * { position:absolute; background-repeat:no-repeat; }
 .actor-body { background-image:url("assets/workshop/actor.png"); background-size:100% 100%; }
 .actor-face { background-image:url("assets/workshop/face.png"); background-size:400% 100%; animation:blink 4.2s step-end infinite; }
-.driver { background-image:url("assets/workshop/drill.png"); background-size:400% 100%; }
+.driver::before {
+  content:""; position:absolute; inset:0; background:url("assets/workshop/drill.png") 0 0/400% 100% no-repeat;
+  background-position:inherit; clip-path:inset(0 0 calc(19% * var(--socket)) 0);
+}
 /* One pixel of overlap prevents a hairline seam between the original 1344 × 756 sprite layers. */
 .actor-body { left:32.142857%; top:1.587302%; width:35.714286%; height:calc(44.047619% + 1px); }
 .actor-face { left:50.595238%; top:23.941799%; width:5.952381%; height:8.201058%; }
 .driver { left:32.142857%; top:45.634921%; width:35.714286%; height:33.465608%; }
-#game[data-choice="blue"] .driver { background-image:url("assets/workshop/drill-blue.png"); }
-.driving .driver { animation:turn-driver var(--drive-ms,180ms) step-end; }
+#game[data-choice="blue"] .driver::before { background-image:url("assets/workshop/drill-blue.png"); }
+.driving .driver { animation:turn-driver 180ms step-end; }
 @keyframes turn-driver { 0% {background-position:0 0} 19% {background-position:33.33333% 0} 44% {background-position:66.66667% 0} 74% {background-position:100% 0} }
 @keyframes blink { 0%,96%,100% {background-position:0 0} 96.5% {background-position:33.33333% 0} 97.5% {background-position:66.66667% 0} 99% {background-position:100% 0} }
 #swatch {
@@ -58,12 +62,10 @@ button:focus-visible { outline:3px solid white; outline-offset:3px; }
 .train,.socket { position:absolute; top:36.904762%; left:50%; transform:translate(-50%,-50%); }
 .train { left:calc(50% - var(--plate-width) / 2); transform:translateY(-50%); display:flex; gap:calc(var(--pitch) - var(--plate-width)); }
 .history { position:absolute; right:calc(100% + var(--pitch) - var(--plate-width)); top:0; display:flex; gap:inherit; }
-.tile { flex:none; width:var(--plate-width); height:var(--plate-height); background:center/100% 100% no-repeat;
+.tile { position:relative; flex:none; width:var(--plate-width); height:var(--plate-height);
   filter:drop-shadow(0 .26cqw .15cqw #0a0e2173); }
 .history .tile { filter:brightness(.76) saturate(.7) drop-shadow(0 .25cqw .16cqw #0a0e21a0); }
 #target { filter:drop-shadow(0 .2cqw .32cqw #0e1128aa) brightness(1.06); }
-.tile[data-color="yellow"] { background-image:url("assets/workshop/plate-yellow.png"); }
-.tile[data-color="blue"] { background-image:url("assets/workshop/plate-blue.png"); }
 .socket {
   z-index:2; width:9.62cqw; height:15.19cqh; pointer-events:none;
   stroke-linecap:round; stroke-linejoin:round; fill:none;
@@ -73,12 +75,20 @@ button:focus-visible { outline:3px solid white; outline-offset:3px; }
 .tile[aria-hidden="true"] { visibility:hidden; }
 #game:not(.playing) :is(.stage,.scoreboard,#gauge,#fever-gauge,.socket) {visibility:hidden}
 #panel {position:absolute;inset:0;z-index:10;background:#06111c66;display:grid;place-items:center}
-.card {text-align:center;width:46cqw;padding:2.55cqw 3cqw;background:#0f1a27f7;border-top:.48cqw solid;border-image:linear-gradient(90deg,#ffcd43 50%,#58c2ff 50%) 1;box-shadow:0 .7cqw 2.1cqw #06152566}
+.card {text-align:center;width:50cqw;padding:2.4cqw 3.2cqw;background:linear-gradient(#16283bf9,#0c1725fc);border-top:.48cqw solid;border-image:linear-gradient(90deg,#ffcd43 50%,#58c2ff 50%) 1;box-shadow:0 .7cqw 2.1cqw #06152566}
 h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw}
 #stats {font-size:1.85cqw;color:#58c2ff}
-#beat-tip {font:550 max(10px,1.2cqw)/1.65 var(--ui-font);color:#c8daeb;margin:1.55cqw 0 0}
+#beat-tip {font:550 max(10px,1.2cqw)/1.7 var(--ui-font);color:#bfd4e6;margin:1.55cqw 0 0;padding-top:1.2cqw;border-top:1px solid #385268}
 #beat-tip b {color:white}
-#stats:not([hidden]) ~ #beat-tip {display:none}
+#mode-select {display:grid;grid-template-columns:repeat(3,1fr);gap:.35cqw;padding:.38cqw;border:1px solid #415a71;background:#081423;border-radius:.65cqw}
+#mode-select button {
+  display:flex;align-items:center;justify-content:center;gap:.45em;
+  border:0;border-radius:.36cqw;padding:.67em 0;background:transparent;
+  font:800 max(12px,1.6cqw)/1.2 var(--ui-font);color:#d1e7f8;
+}
+#mode-select button:hover:enabled {background:#243e56}
+#mode-select button[aria-pressed="true"], #mode-select button[aria-pressed="true"]:hover {background:var(--yellow);color:#122033;box-shadow:inset 0 .16cqw #fff6}
+#mode-select svg, .start-mode svg {width:1.24em;height:1.24em;flex:none}
 #go {background:#ffcd43;color:#0f1a27;border:none;font-weight:800;font-size:2cqw;width:25cqw;padding:1.5cqw;box-shadow:0 .4cqw #000}
 #go:hover {background:#ffdd80}
 #back-to-menu {
@@ -86,51 +96,69 @@ h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw
   color:#c5def1; background:transparent; font:600 max(11px,1.4cqw)/1.3 var(--ui-font);
 }
 #back-to-menu:hover {color:white}
-#practice-modes {
-  display:grid;grid-template-columns:repeat(3,1fr);gap:1.35cqw .85cqw;width:35cqw;margin:0 auto;
+#practice-modes {display:grid;grid-template-columns:repeat(3,1fr);column-gap:.85cqw}
+#practice-label,#free-label,#rhythm-label {
+  grid-column:1 / -1;display:block;margin:1.65cqw auto 1.1cqw;
+  color:#e2f1ff;font:650 max(10px,1.42cqw)/1.3 var(--ui-font);
 }
-#practice-label {
-  grid-column:1 / -1;display:flex;align-items:center;justify-content:center;gap:.45em;
-  color:#c5def1;font:650 max(10px,1.32cqw)/1.3 var(--ui-font);
-}
-#practice-label::before,#practice-label::after {content:"";height:1px;background:#385268;flex:1}
-#practice-label svg {width:1.18em;height:1.18em;color:var(--blue)}
-#practice-modes button {
-  padding:1.2cqw 0;border:max(1px,.105cqw) solid #60c1ff;border-radius:.38cqw;
+#practice-modes button, .start-mode {
+  padding:1.05cqw 0;border:max(1px,.105cqw) solid #60c1ff;border-radius:.38cqw;
   background:#19354d;color:#d5efff;white-space:nowrap;font:700 max(11px,1.82cqw)/1.25 var(--numbers);
   box-shadow:0 .28cqw #07111d;
 }
-#practice-modes button:is(:hover,:focus-visible) {background:#ffcf40;border-color:#ffde83;color:#132238}
-#practice-modes button:active {transform:translateY(.2cqw);box-shadow:none}
+.start-mode {display:flex;width:100%;align-items:center;justify-content:center;gap:.4em;background:#60c1ff;color:#0a1d30;font-family:var(--ui-font)}
+#game:not([data-mode="free"]) .free-only, #game:not([data-mode="rhythm"]) .rhythm-only {display:none}
+#rhythm-label b {color:var(--yellow)}
+#practice-modes button:is(:hover,:focus-visible), .start-mode:hover {background:#ffcf40;border-color:#ffde83;color:#132238}
+#practice-modes button:active,.start-mode:active {transform:translateY(.2cqw);box-shadow:none}
 @container (max-width:560px) {
-  .card {width:62cqw;padding:3.5cqw}
-  #go,#practice-modes {width:100%}
-  #go,#practice-modes button {min-height:30px}
+  .card {width:72cqw;padding:2cqw 3cqw}
+  #go {width:100%}
+  #go,#practice-modes button,.start-mode {min-height:7.6cqw}
   #go {font-size:13px}
-  #practice-modes {margin-top:2.7cqw;gap:1.3cqw}
+  #mode-select button {padding:.5em 0;font-size:min(12px,3cqw);gap:.32em}
+  #practice-label,#free-label,#rhythm-label {font-size:min(11px,2.65cqw)}
   #stats {font-size:10px}
-  #beat-tip {font-size:min(10px,2.7cqw)}
+  #beat-tip {font-size:min(10px,2.5cqw);line-height:1.5}
   #beat-tip .keyboard {display:none}
 }
 @media(prefers-reduced-motion:reduce){.actor-face,.driving .driver,.miss #target{animation:none}}
 </style>
 </head>
 <body>
-<main id="game" tabindex="-1" data-gauge-position="center" data-beat-display="all" data-beat-spacing="standard" aria-label="색 맞추기 게임" aria-describedby="controls">
-  <p class="sr-only" id="controls">화면을 눌러 같은 색 판의 나사를 조입니다. 우클릭하거나 드릴을 눌러 색을 바꿉니다. P 키로 박자 가이드를 가운데와 상단으로 옮깁니다. 기본 게이지가 0%가 되면 게임 오버입니다. 게이지가 50%에 도달하면 설정에 따라 자동으로 또는 좌우 방향키나 마우스 좌우 버튼을 동시에 눌러 1.5배속을 시작합니다. 기본 게이지가 100%가 되면 2배속으로 올라갑니다. 박자를 계속 맞추면 노란 기본 게이지 위에 하늘색 추가 게이지가 차오릅니다. 한 번 실패하면 추가 게이지만 사라집니다. 추가 게이지가 100%가 되면 2배속을 유지한 채 피버가 시작됩니다. 속도가 오르면 4박자 동안 입력을 쉬어도 게이지가 줄지 않습니다. 1.5배속은 25% 이하에서, 일반 2배속은 50% 이하에서 바로 1배속으로 돌아옵니다. 피버 게이지가 0%가 되면 1배속으로 돌아가 기본 게이지 50%로 계속합니다. 피버 중에는 박자와 관계없이 빠르게 색을 맞추고 조여 게이지를 채우세요.</p>
+<main id="game" tabindex="-1" data-mode="normal" data-gauge-position="center" data-beat-display="all" data-beat-spacing="standard" aria-label="색 맞추기 게임" aria-describedby="controls">
+  <p class="sr-only" id="controls">볼트에는 십자 비트, 너트에는 육각 소켓이 자동으로 장착됩니다. 일반 판은 드릴 색을 맞춰 한 번 누릅니다. 유리막이 덮인 판은 아무 색으로 두 번 쳐서 막을 깨고, 판 색에 맞춰 한 번 더 눌러 조입니다. 경고 표시가 있는 취약판은 틀린 색으로 조이거나 틀린 색으로 바꾸면 깨지고, 작업 수에 포함되지 않습니다. 우클릭하거나 드릴을 눌러 색을 바꿉니다. P 키로 박자 가이드를 가운데와 상단으로 옮깁니다. 기본 게이지가 0%가 되면 게임 오버입니다. 게이지가 50%에 도달하면 설정에 따라 자동으로 또는 좌우 방향키나 마우스 좌우 버튼을 동시에 눌러 1.5배속을 시작합니다. 기본 게이지가 100%가 되면 2배속으로 올라갑니다. 박자를 계속 맞추면 노란 기본 게이지 위에 하늘색 추가 게이지가 차오릅니다. 한 번 실패하면 추가 게이지만 사라집니다. 추가 게이지가 100%가 되면 2배속을 유지한 채 피버가 시작됩니다. 속도가 오르면 4박자 동안 입력을 쉬어도 게이지가 줄지 않습니다. 1.5배속은 25% 이하에서, 일반 2배속은 50% 이하에서 바로 1배속으로 돌아옵니다. 피버 게이지가 0%가 되면 1배속으로 돌아가 기본 게이지 50%로 계속합니다. 피버 중에는 박자와 관계없이 빠르게 색을 맞추고 조여 게이지를 채우세요.</p>
+  <p class="sr-only" id="free-controls">시간 제한 없이 판 색에 맞춰 조입니다. 우클릭하거나 드릴을 눌러 색을 바꿉니다. 유리막은 아무 색으로 두 번 친 뒤 조입니다. 색을 잘못 바꾸거나 틀린 색으로 조이면 실수로 기록되며 취약판은 깨집니다. 네 번째 실수에 게임이 끝납니다.</p>
+  <p class="sr-only" id="rhythm-controls">첫 입력으로 박자를 시작합니다. 두 번 천천히, 세 번 빠르게 반복합니다. 진행선이 원을 지날 때 스페이스로 치거나 방향키로 색을 바꿉니다. 유리막은 두 번 친 뒤 조입니다. 박자를 놓치거나 잘못 누르면 잠시 멈춘 뒤 다시 첫 입력을 기다립니다.</p>
   <div class="shop-wall" aria-hidden="true"></div>
   <h1 class="stage">
     <span id="stage-number"></span><span id="stage-name"></span>
     <span id="stage-progress"></span>
+    <span id="gauge-feedback" role="status"></span>
+    <span id="rhythm-wait" role="status">첫 박자를 눌러 시작</span>
   </h1>
   <aside class="scoreboard" aria-label="작업 현황">
     <span class="score-label">점수</span><strong id="score">00</strong>
+    <span id="restart-count" class="rhythm-only"></span>
     <span class="clock">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
         <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 3"/>
       </svg>
       <span id="stage-clock" role="timer" aria-label="남은 시간">3:00</span>
     </span>
+  </aside>
+  <aside id="free-guard" role="status">
+    <span id="guard-count"></span>
+    <svg viewBox="0 0 86 28" aria-hidden="true" stroke-linejoin="round">
+      <defs>
+        <g id="shield">
+          <path d="M13 1 25 5V13Q25 21 13 27 1 21 1 13V5Z" fill="currentColor" stroke="#081728" stroke-width="2"/>
+          <path d="M4 11V7L13 4L22 7" stroke="#fff" stroke-opacity=".7" stroke-width="1.8" fill="none"/>
+          <path d="m7.5 13.5 4 4 7-8" stroke="#132238" stroke-width="3" fill="none"/>
+        </g>
+      </defs>
+      <use href="#shield"/><use href="#shield" x="30"/><use href="#shield" x="60"/>
+    </svg>
   </aside>
   <div id="fever-gauge" role="meter" aria-label="피버 게이지" aria-valuemin="0" aria-valuemax="100" aria-valuenow="33">
     <span class="fever-label">
@@ -158,68 +186,129 @@ h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw
           <use href="#beat-shape" stroke="#0c1c30" stroke-width="15"/>
           <use href="#beat-shape" stroke="currentColor" stroke-width="8.6"/>
         </g>
+        <!-- Outline the same single cue while the glass is intact. -->
+        <g id="glass-chevron">
+          <use href="#beat-shape" stroke="#0c1c30" stroke-width="25"/>
+          <use href="#beat-shape" stroke="white" stroke-width="22"/>
+          <use href="#chevron"/>
+        </g>
+        <g id="guide-ring">
+          <circle r="40" fill="url(#beat-light)" stroke="none"/>
+          <circle r="26" stroke="#132238" stroke-width="8.8"/>
+          <circle r="26" stroke="var(--ring,white)" stroke-width="5.3"/>
+        </g>
+        <path id="guide-bolt" d="M0 -8V8M-8 0H8" stroke-width="5.8"/>
+        <path id="guide-nut" d="M-13 0 -6.5 -11H6.5L13 0 6.5 11H-6.5ZM5.5 0a5.5 5.5 0 1 1-11 0 5.5 5.5 0 1 1 11 0Z" fill-rule="evenodd" stroke="none" fill="#132238"/>
+        <g id="guide-switch">
+          <path d="M9 -5A10 10 0 1 0 9 4" stroke-width="3.8"/>
+          <path d="M11 -14V-2H-1Z" stroke="none" fill="#132238"/>
+        </g>
       </defs>
-      <g id="beat-window">
-        <use href="#beat-band" fill="#0e223c" stroke="#0e223c" opacity=".48"/>
-        <use href="#beat-band" class="window-light" fill="currentColor" stroke="currentColor"/>
-        <use id="beat-entry" href="#beat-shape" x="126" stroke="white" stroke-width="4.5"/>
-        <use id="beat-target" href="#beat-shape" x="94" stroke="white" stroke-width="6"/>
-        <use id="beat-exit" href="#beat-shape" x="62" stroke="white" stroke-width="3" opacity=".65"/>
+      <g id="beat-cues">
+        <g id="beat-window">
+          <use href="#beat-band" fill="#0e223c" stroke="#0e223c" opacity=".48"/>
+          <use href="#beat-band" class="window-light" fill="currentColor" stroke="currentColor"/>
+          <use id="beat-entry" href="#beat-shape" x="126" stroke="white" stroke-width="4.5"/>
+          <use id="beat-target" href="#beat-shape" x="94" stroke="white" stroke-width="6"/>
+          <use id="beat-exit" href="#beat-shape" x="62" stroke="white" stroke-width="3" opacity=".65"/>
+        </g>
+        <use href="#beat-window" transform="scale(-1 1)"/>
+        <!-- Scored pulses finish behind the incoming pair, even in single-beat mode. -->
+        <g id="past-hits"></g>
+        <use href="#past-hits" transform="scale(-1 1)"/>
+        <g id="beat-hit" opacity="0">
+          <use id="beat-halo" href="#beat-shape" stroke="currentColor" stroke-width="21" opacity=".35"/>
+          <use id="hit-symbol" href="#chevron"/>
+          <use id="beat-flash" href="#beat-shape" stroke="white" stroke-width="4.5"/>
+        </g>
+        <use href="#beat-hit" transform="scale(-1 1)"/>
+        <g id="beat-side">
+          <use id="beat-inner" href="#chevron"/>
+          <use id="beat-outer" href="#chevron" display="inline" opacity="0"/>
+        </g>
+        <use href="#beat-side" transform="scale(-1 1)"/>
       </g>
-      <use href="#beat-window" transform="scale(-1 1)"/>
-      <!-- Scored pulses finish behind the incoming pair, even in single-beat mode. -->
-      <g id="past-hits"></g>
-      <use href="#past-hits" transform="scale(-1 1)"/>
-      <g id="beat-hit" opacity="0">
-        <use id="beat-halo" href="#beat-shape" stroke="currentColor" stroke-width="21" opacity=".35"/>
-        <use id="hit-symbol" href="#chevron"/>
-        <use id="beat-flash" href="#beat-shape" stroke="white" stroke-width="4.5"/>
-      </g>
-      <use href="#beat-hit" transform="scale(-1 1)"/>
-      <g id="beat-side">
-        <use id="beat-inner" href="#chevron"/>
-        <use id="beat-outer" href="#chevron" display="inline" opacity="0"/>
-      </g>
-      <use href="#beat-side" transform="scale(-1 1)"/>
       <g id="beat-center" stroke="#132238">
         <g class="fever-ring">
           <path d="M-32 0L-16 -27H16L32 0L16 27H-16Z" stroke-width="7" fill="#481e1d"/>
           <path d="M-32 0L-16 -27H16L32 0L16 27H-16Z" stroke="#ffab56" stroke-width="4"/>
         </g>
-        <g class="beat-ring">
-          <circle r="40" fill="url(#beat-light)" stroke="none"/>
-          <circle r="26" stroke-width="8.8"/>
-          <circle r="26" stroke="white" stroke-width="5.3"/>
-        </g>
+        <use class="beat-ring" href="#guide-ring"/>
         <circle class="tool-color" r="21" stroke-width="3.5"/>
-        <path class="cross-icon" d="M0 -8V8M-8 0H8" stroke-width="5.8"/>
-        <g class="rotation-icon">
-          <path d="M9 -5A10 10 0 1 0 9 4" stroke-width="3.8"/>
-          <path d="M11 -14V-2H-1Z" stroke="none" fill="#132238"/>
+        <use class="cross-icon" href="#guide-bolt"/>
+        <use class="nut-icon" href="#guide-nut"/>
+        <use class="rotation-icon" href="#guide-switch"/>
+        <text id="glass-count" y="12" text-anchor="middle" fill="black" stroke="white" stroke-width="4.5" paint-order="stroke fill"></text>
+      </g>
+      <g id="rhythm-cues" class="rhythm-only" stroke="#132238">
+        <rect x="-380" y="-42" width="760" height="84" rx="3" fill="#0b1a30" fill-opacity=".58" stroke="none"/>
+        <path id="rhythm-marks" stroke="#e5f3ff" stroke-opacity=".8" stroke-width="3"/>
+        <path d="M-380 -42H380M-380 42H380" stroke-width="6"/>
+        <path id="rhythm-progress" d="M-380 -42H380M-380 42H380" pathLength="2" stroke-width="3" stroke="white"/>
+        <g id="rhythm-cursor">
+          <path d="M0 -46V42" stroke-width="10"/>
+          <path d="M0 -46V42" stroke="currentColor" stroke-width="5"/>
+          <path d="M-13 -58H13L0 -41Z M-10 39H10V45H-10Z" fill="currentColor" stroke-width="3"/>
+        </g>
+        <g class="rhythm-action">
+          <use class="rhythm-ring" href="#guide-ring"/>
+          <circle r="21" stroke-width="3.5"/>
+          <use class="rhythm-icon" href="#guide-bolt"/>
+          <text y="12" text-anchor="middle" fill="black" stroke="white" stroke-width="4.5" paint-order="stroke fill"></text>
         </g>
       </g>
     </svg>
-    <div class="gauge-caption">
-      <button id="color-cue" type="button" hidden></button>
-      <span id="gauge-feedback" role="status"></span>
-    </div>
   </div>
   <div class="workstation">
-    <div class="operator" aria-hidden="true"><div class="actor-body"></div><div class="actor-face"></div><div class="driver"></div></div>
+    <div class="operator" aria-hidden="true">
+      <div class="actor-body"></div><div class="actor-face"></div>
+      <div class="driver"><span class="nut-socket"></span></div>
+    </div>
     <button type="button" id="swatch" title="드릴 색 변경"><span class="sr-only" id="selected-name">노랑</span></button>
   </div>
-  <section class="rail" aria-label="나사 판이 이동하는 벨트">
+  <template id="bolt-part">
+    <span class="fastener bolt"><span class="bolt-head"><span class="bolt-slot"></span></span></span>
+  </template>
+  <template id="nut-part">
+    <span class="fastener nut"><span class="nut-head"><span class="nut-turn"></span></span><span class="stud"></span></span>
+  </template>
+  <section class="rail" aria-label="볼트와 너트가 놓인 판이 이동하는 벨트">
     <div class="carrier">
       <div class="belt-surface" aria-hidden="true"></div>
       <div class="train">
         <div class="history" aria-hidden="true"></div>
-        <div id="target" class="tile" role="img"></div>
+        <div id="target" class="tile" role="img">
+          <svg class="cracks" viewBox="0 0 112 96" aria-hidden="true" fill="none" stroke-linejoin="round">
+            <path d="M55 47 38 34 27 35 7 17 32 31Z M57 47 72 46 81 39 105 35 83 42Z M57 49 67 58 82 61 94 81 77 64Z M53 48 23 67 30 56Z" fill="#efffff" opacity=".37"/>
+            <defs><path id="fracture" d="M5 17 25 32 39 34 56 48 51 34 54 25 45 5 M25 32 22 40 10 43 M54 25 67 15 69 9
+              M83 5 75 23 64 32 56 48 73 46 82 39 107 34 M75 23 85 21 95 15 M82 39 90 46 104 50
+              M96 81 82 61 66 57 56 48 41 52 28 64 7 73 M82 61 99 63 M41 52 30 46 21 48 M28 64 32 76
+              M39 34 51 34 64 32 73 46 66 57 52 62 41 52Z M56 48 52 62 59 75"/></defs>
+            <use href="#fracture" stroke="#153a58" stroke-opacity=".65" stroke-width="2.3"/>
+            <use href="#fracture" transform="translate(0 -1)" stroke="white" stroke-width="1.45"/>
+          </svg>
+        </div>
         <div class="preview tile" role="img"></div><div class="preview tile" role="img"></div>
         <div class="preview tile" role="img"></div><div class="preview tile" role="img"></div>
         <div class="preview tile" role="img"></div>
         <div id="incoming" class="tile"></div>
       </div>
     </div>
+    <svg id="glass-shards" viewBox="0 0 112 96" aria-hidden="true" fill="#c7f4ff" fill-opacity=".57" stroke="white" stroke-width="1.3">
+      <path d="M6 17 25 32 21 41 4 43Z"/>
+      <path d="M16 7 38 5 46 22 38 29Z"/>
+      <path d="M43 7 65 5 53 24Z"/>
+      <path d="M60 30 77 10 74 23Z"/>
+      <path d="M83 9 104 7 95 15 81 20Z"/>
+      <path d="M78 27 106 18 102 33 85 36Z"/>
+      <path d="M86 40 104 36 106 50 94 46Z"/>
+      <path d="M68 53 78 46 86 58Z"/>
+      <path d="M84 62 105 65 98 79Z"/>
+      <path d="M62 62 80 64 88 84 72 75Z"/>
+      <path d="M32 64 47 56 41 70 32 75Z"/>
+      <path d="M4 48 25 46 33 54 8 67Z"/>
+    </svg>
+    <div id="plate-shards" aria-hidden="true"></div>
     <svg class="socket" viewBox="-92 -82 184 164" aria-hidden="true">
       <defs><path id="corners" d="M-69 -77H-87V-59M69 -77H87V-59M-69 77H-87V59M69 77H87V59"/></defs>
       <use href="#corners" stroke="#132238" stroke-opacity=".72" stroke-width="7"/>
@@ -232,18 +321,49 @@ h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw
       <p id="stats" hidden></p>
       <button id="go" type="button" hidden disabled></button>
       <button id="back-to-menu" type="button" hidden>메인 메뉴</button>
-      <div id="practice-modes" role="group" aria-labelledby="practice-label" title="음악 없이 박자 소리만 재생합니다">
-        <span id="practice-label">
-          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">
-            <path d="M4 21 9 3h4l5 18Z M5 17h12 M11 17 20 4 M14.5 8l4 2.8"/>
-          </svg>
-          박자 실험
-        </span>
-        <button id="practice" type="button" value="120"></button>
-        <button id="practice-180" type="button" value="180"></button>
-        <button id="practice-240" type="button" value="240"></button>
+      <div id="mode-setup">
+        <div id="mode-select" role="group" aria-label="게임 모드">
+          <button id="mode-normal" type="button" aria-pressed="true" aria-controls="practice-modes">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M11 1h9l-6 9h7L6 24l4-11H3Z"/></svg>
+            노말
+          </button>
+          <button id="mode-free" type="button" aria-pressed="false" aria-controls="free-setup">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.7"><path d="M12 12C8 5 2 5 2 12S8 19 12 12 22 5 22 12 16 19 12 12Z"/></svg>
+            프리
+          </button>
+          <button id="mode-rhythm" type="button" aria-pressed="false" aria-controls="rhythm-setup">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M4 21 9 3h4l5 18Z M5 17h12 M11 17 20 4 M14.5 8l4 2.8"/></svg>
+            박자
+          </button>
+        </div>
+        <div id="practice-modes" role="group" aria-labelledby="practice-label">
+          <span id="practice-label">3분 도전 · 박자에 맞추면 가산점</span>
+          <button id="practice" type="button" value="120"></button>
+          <button id="practice-180" type="button" value="180"></button>
+          <button id="practice-240" type="button" value="240"></button>
+        </div>
+        <div id="free-setup" hidden>
+          <span id="free-label">박자와 시간 제한 없이 조이세요</span>
+          <button id="start-free" class="start-mode" type="button" aria-describedby="free-label free-tip">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 3 21 12 6 21Z"/></svg>
+            프리 모드 시작
+          </button>
+        </div>
+        <div id="rhythm-setup" hidden>
+          <span id="rhythm-label"><b>탁　탁　탁탁탁</b>　첫 입력으로 박자 시작</span>
+          <button id="start-rhythm" class="start-mode" type="button" aria-describedby="rhythm-label rhythm-tip">
+            <svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 3 21 12 6 21Z"/></svg>
+            박자 모드 시작
+          </button>
+        </div>
+        <p id="beat-tip"><b>조이기</b> 화면 탭<span class="keyboard"> · 스페이스</span>　<b>색 변경</b> 드릴 탭<span class="keyboard"> · ← →</span><br>
+          <b>유리막</b> 아무 색으로 두 번 → 판 색으로 조이기
+          <span class="fragile-tip"><br><b>취약판</b> 틀린 색으로 조이거나 바꾸면 파괴</span>
+          <span class="timed-only"><br>2연속 성공부터 충전　기본 100% <b>2×</b>　추가 100% <b>피버</b></span>
+          <span class="free-only" id="free-tip"><br><b>방패 3개</b>　네 번째 실수에 게임 종료</span>
+          <span class="rhythm-only" id="rhythm-tip"><br><b>진행선</b>이 원을 지날 때 누르세요. 틀리면 첫 박자부터</span>
+        </p>
       </div>
-      <p id="beat-tip"><b>조이기</b> 화면 탭<span class="keyboard"> · 스페이스</span>　<b>색 변경</b> 드릴 탭<span class="keyboard"> · ← →</span><br>두 박자 연속 성공부터 충전<br>기본 100% <b>2×</b>　추가 100% <b>피버</b></p>
     </div>
   </section>
   <button type="button" id="options-button" aria-controls="options" aria-expanded="false" title="옵션 · P 키로 박자 가이드 위치 전환">
@@ -254,7 +374,7 @@ h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw
   </button>
   <section id="options" aria-label="옵션" hidden>
     <button type="button" id="options-close" aria-label="옵션 닫기">×</button>
-    <fieldset>
+    <fieldset class="guide-position">
       <legend>박자 가이드 위치 <kbd title="플레이 중 위치 전환">P</kbd></legend>
       <label><input type="radio" name="gauge-position" value="center" checked>가운데</label>
       <label><input type="radio" name="gauge-position" value="top">상단</label>
@@ -262,27 +382,34 @@ h2 {font:850 5.2cqw/1.08 var(--ui-font);letter-spacing:-.035em;margin:0 0 1.4cqw
     <fieldset class="plate-mode">
       <legend>판 색상</legend>
       <label><input type="radio" name="plate-mode" value="mixed" checked>기본</label>
-      <label title="판과 드릴을 노란색으로 고정합니다"><input type="radio" name="plate-mode" value="single">단색 모드</label>
+      <label title="일반 판과 드릴을 노란색으로 고정합니다"><input type="radio" name="plate-mode" value="single">단색 모드</label>
     </fieldset>
-    <fieldset class="beat-display">
+    <fieldset class="fastener-mode">
+      <legend>부품 종류</legend>
+      <label><input type="radio" name="fastener-mode" value="bolt" checked>볼트만</label>
+      <label><input type="radio" name="fastener-mode" value="nut">너트만</label>
+      <label><input type="radio" name="fastener-mode" value="mixed">혼합</label>
+    </fieldset>
+    <fieldset class="beat-display timed-only">
       <legend>박자 표시</legend>
       <label><input type="radio" name="beat-display" value="all" checked><span>미리 다 보이기</span><span>전체</span></label>
       <label><input type="radio" name="beat-display" value="single"><span>한 박자만 보기</span><span>한 박자</span></label>
     </fieldset>
-    <fieldset>
+    <fieldset class="timed-only">
       <legend>박자 간격</legend>
       <label><input type="radio" name="beat-spacing" value="standard" checked>표준</label>
       <label><input type="radio" name="beat-spacing" value="narrow">좁게</label>
     </fieldset>
-    <fieldset class="boost-trigger">
+    <fieldset class="boost-trigger timed-only">
       <legend>1.5배속 발동</legend>
       <label><input type="radio" name="boost-trigger" value="auto" checked>자동</label>
       <label><input type="radio" name="boost-trigger" value="manual" aria-describedby="boost-help"><span>좌우</span>동시 입력</label>
     </fieldset>
-    <p id="boost-help">← + → 또는 마우스 양쪽 클릭(조이기 포함)<br>50%에 1.5× · 100%에 2× · 추가 100%에 피버<br>1× 복귀　1.5× 25% · 2× 50% · 피버 0%<br>피버 종료 시 기본 게이지 50%로 복귀</p>
-    <button type="button" id="end-practice" hidden>실험 종료</button>
+    <p id="boost-help" class="timed-only">← + → 또는 마우스 양쪽 클릭(조이기 포함)<br>50%에 1.5× · 100%에 2× · 추가 100%에 피버<br>1× 복귀　1.5× 25% · 2× 50% · 피버 0%<br>피버 종료 시 기본 게이지 50%로 복귀</p>
+    <button type="button" id="end-practice" hidden>게임 종료</button>
   </section>
 </main>
-<script src="work-song.js?v=13"></script>
-<script src="story.js?v=22"></script>
+<script src="work-song.js?v=15"></script>
+<script src="rhythm.js?v=4"></script>
+<script src="story.js?v=40"></script>
 </body></html>

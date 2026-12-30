@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 48">
+  <defs>
+    <linearGradient id="chrome">
+      <stop stop-color="#3d4b57"/>
+      <stop offset=".12" stop-color="#94a5b3"/>
+      <stop offset=".21" stop-color="#f0f8fc"/>
+      <stop offset=".36" stop-color="#a9bdcb"/>
+      <stop offset=".62" stop-color="#6a7f91"/>
+      <stop offset=".82" stop-color="#3e5161"/>
+      <stop offset="1" stop-color="#91a4b4"/>
+    </linearGradient>
+  </defs>
+  <g stroke="#15212e" stroke-width="2.2" stroke-linejoin="round">
+    <path d="M19 1H37V10L51 16V36L39 43H17L5 36V16L19 10Z" fill="url(#chrome)"/>
+    <path d="M5 16 17 20H39L51 16V21L39 25H17L5 21Z" fill="#34455a" stroke-width="1.4"/>
+    <path d="M7 23 17 27V37L7 34Z" fill="#fff" opacity=".53" stroke="none"/>
+    <path d="M39 25 51 21V35L39 39Z" fill="#192b38" opacity=".6" stroke="none"/>
+    <path d="M5 35 17 39H39L51 35V40L39 46H17L5 40Z" fill="#93a6b6"/>
+    <path d="M11 40 18 42H38L45 40 38 45H18Z" fill="#182631" stroke="none"/>
+    <path d="M17 25V38M39 25V38M19 10H37" fill="none" stroke-width="1.5" opacity=".6"/>
+    <path d="M19 28V36M11 16 21 12" stroke="#f6fbff" stroke-width="2"/>
+  </g>
+</svg>
