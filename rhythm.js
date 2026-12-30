@@ -17,16 +17,24 @@ class RhythmPattern {
     this.gauge = document.getElementById('gauge');
     this.progress = document.getElementById('rhythm-progress');
     this.cursor = document.getElementById('rhythm-cursor');
-    document.getElementById('rhythm-marks').setAttribute('d',
-      rhythmTrack.patternMs.map(ms => 'M' + trackX(ms) + ' -42V42').join(''));
+    const {patternMs,cycleMs} = rhythmTrack;
+    const nextTwo = patternMs.slice(0,2).map(ms => cycleMs + ms);
+    const marks = times => times.map(ms => 'M' + trackX(ms) + ' -42V42').join('');
+    document.getElementById('rhythm-marks').setAttribute('d',marks(patternMs));
+    document.getElementById('rhythm-preview-marks').setAttribute('d',marks(nextTwo));
     const row = document.getElementById('rhythm-cues');
     const template = row.querySelector('.rhythm-action');
     row.querySelectorAll('.rhythm-action').forEach(el => el.remove());
-    this.actions = rhythmTrack.patternMs.map(() => {
+    template.setAttribute('class','rhythm-action');
+    const makeIcons = (group,times) => times.map(ms => {
       const icon = template.cloneNode(true);
-      row.append(icon);
+      icon.setAttribute('transform','translate(' + trackX(ms) + ' 0) scale(1.06)');
+      group.append(icon);
       return icon;
     });
+    // The last two icons preview the next cycle without adding input windows.
+    this.actions = makeIcons(row,patternMs);
+    this.cues = this.actions.concat(makeIcons(document.getElementById('rhythm-preview'),nextTwo));
     this.paused = false;
     this.waitForInput();
   }
@@ -94,9 +102,9 @@ class RhythmPattern {
 
   // Recompute only upcoming actions, since a switch on glass can change their order.
   showActions(index) {
-    const upcoming = this.preview(this.actions.length - index);
+    const upcoming = this.preview(this.cues.length - index);
     upcoming.forEach(({action,color,remaining},offset) => {
-      const icon = this.actions[index + offset];
+      const icon = this.cues[index + offset];
       icon.dataset.action = action;
       icon.dataset.color = color;
       icon.querySelector('text').textContent = remaining || '';
@@ -121,8 +129,8 @@ class RhythmPattern {
       this.gauge.dataset.rhythmState = state;
       this.drawnIndex = index;
       this.actions.forEach((icon,i) => {
-        const x = trackX(patternMs[i]);
-        icon.setAttribute('transform','translate(' + x + ' 0) scale(' + (failed && i === index ? 1.3 : 1.06) + ')');
+        const size = failed && i === index ? 1.3 : 1.06;
+        icon.transform.baseVal.getItem(1).setScale(size,size);
         icon.classList.toggle('current',i === index && !!credit);
         icon.classList.toggle('failed',i === index && failed);
       });

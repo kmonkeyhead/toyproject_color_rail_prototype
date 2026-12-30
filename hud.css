@@ -54,6 +54,11 @@
 .rhythm-action[data-action="glass"] .rhythm-icon, .rhythm-ring { display:none; }
 .rhythm-action:is(.current,.failed) .rhythm-ring { display:inline; }
 .rhythm-action.failed { --ring:#ff6548; }
+#rhythm-preview { opacity:.64; }
+/* Leave room for the score when all seven icons are at the top. */
+#game[data-mode="rhythm"][data-gauge-position="top"] .beat-meter { width:44%; }
+[data-gauge-position="top"] #rhythm-cues { transform:translateX(-120px); }
+#gauge[data-rhythm-state="miss"] #rhythm-preview { visibility:hidden; }
 #rhythm-cursor { color:#57ffe2; }
 #gauge[data-rhythm-state="miss"] #rhythm-cursor { color:#ff6548; }
 #gauge[data-rhythm-state="miss"] #rhythm-progress { stroke:#ff6548; }

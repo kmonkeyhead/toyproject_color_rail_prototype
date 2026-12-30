@@ -63,6 +63,7 @@ const tiles = [...document.querySelectorAll('.train > .tile')];
 const historyRow = document.querySelector('.history');
 const carrier = document.querySelector('.carrier');
 let stage, selected, count, score, pending, song, frame, motion, messageTimer, fever, rhythm;
+let freeClicks = null;
 // The belt also moves when a plate breaks. Only tightened parts count as work.
 let plateIndex, mistakes;
 let hit = null;
@@ -577,6 +578,8 @@ function panel(title, button = '', action = null, stats = '') {
   clearHit();
   song?.stop();
   song = null;
+  freeClicks?.stop();
+  freeClicks = null;
   rhythm = null;
   game.classList.remove('playing');
   $('title').textContent = title;
@@ -676,7 +679,12 @@ function start(next) {
   $('panel').hidden = true;
   game.classList.add('playing');
   game.focus();
-  if (stage.mode === 'free') return;
+  if (stage.mode === 'free') {
+    // Free play does not require an audio clock and can continue without sound.
+    try { freeClicks = WorkSong.freeClicks(); }
+    catch { message('효과음을 재생할 수 없습니다'); }
+    return;
+  }
   function audioError() {
     panel('재생 오류','메인 메뉴',menu,'박자 소리를 재생할 수 없습니다. 브라우저의 소리 설정을 확인하세요.');
   }
@@ -874,6 +882,7 @@ function wrongColor(change,cleared = false) {
 
 function input(change, t = song?.elapsedMs(), mouseChord = false) {
   if (!isPlaying() || (change && singleColor())) return;
+  freeClicks?.play();
   if (fever && !syncClock(t)) return;
   const rhythmCredit = rhythm?.judgePress(t);
   if (rhythm && !rhythmCredit) return;

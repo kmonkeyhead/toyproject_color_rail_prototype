@@ -1,13 +1,13 @@
 'use strict';
 
 window.WorkSong = (() => {
-  // Render one beat or a whole repeating phrase on the audio thread, so a
-  // dropped video frame can't delay one tap relative to the others.
-  function makeLoop(ctx, periodMs, onsetsMs = [0]) {
+  // Share the same short strike between single presses and timed loops.
+  const tapMs = 55;
+  function makeClicks(ctx, periodMs = tapMs, onsetsMs = [0]) {
     // All nine practice intervals are whole sample counts at 44.1 kHz.
     const rate = 44100;
     const buffer = ctx.createBuffer(1, Math.round(rate * periodMs / 1000), rate);
-    const tap = new Float32Array(Math.ceil(rate * .055));
+    const tap = new Float32Array(Math.round(rate * tapMs / 1000));
     for (let i = 0; i < tap.length; i++) {
       const t = i / rate, phase = 2 * Math.PI * t;
       const body = .36 * Math.sin(683 * phase) * Math.exp(-118 * t);
@@ -20,9 +20,32 @@ window.WorkSong = (() => {
     return buffer;
   }
 
+  function freeClicks() {
+    const ctx = new AudioContext({latencyHint:'interactive'});
+    const buffer = makeClicks(ctx);
+    let last = null;
+    const close = () => ctx.close();
+    return {
+      play() {
+        if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
+        source.connect(ctx.destination);
+        source.onended = () => { if (last === source) last = null; };
+        source.start();
+        last = source;
+      },
+      stop() {
+        // A game-ending input should still sound in full.
+        if (last && ctx.state === 'running') last.onended = close;
+        else close();
+      }
+    };
+  }
+
   function metronome({durationMs, beat, patternMs, cycleMs, firstBeatMs, onError}) {
     const ctx = new AudioContext({latencyHint:'interactive'});
-    const buffer = makeLoop(ctx, patternMs ? cycleMs : beat, patternMs);
+    const buffer = makeClicks(ctx, patternMs ? cycleMs : beat, patternMs);
     const volume = ctx.createGain();
     volume.connect(ctx.destination);
     // Normal mode gives every tempo the same initial 375 ms lead-in.
@@ -96,5 +119,5 @@ window.WorkSong = (() => {
     return {elapsedMs, stop, setTempo, setMuted(muted) { volume.gain.value = muted ? 0 : 1; }};
   }
 
-  return {start:metronome};
+  return {start:metronome, freeClicks};
 })();
